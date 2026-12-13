@@ -137,6 +137,8 @@ class CosmologyConfig:
         # regra de decisao. Ver docs/FASE2-DECISOES.md.
         self.chi = 0.0
         self.chi_species = np.array([False, True, False, False, False, True])
+        # janela do ICA (heuristica de causalidade ascendente, LICOES L17)
+        self.ica_window = 64
         self.seed = 1
 
         for k, v in over.items():
@@ -161,7 +163,7 @@ class CosmologyConfig:
                 "metab_rate", "rad_base", "rad_pattern", "energy_yield",
                 "cons_rate", "rbind", "rbreak", "form_prob", "bond_energy_cost",
                 "W", "H", "C", "D", "decay", "emit_rate", "phi_kappa",
-                "f_active", "chi", "seed")
+                "f_active", "chi", "ica_window", "seed")
 
     def to_dict(self) -> dict:
         d = {n: getattr(self, n) for n in self._SCALARS}
@@ -755,6 +757,8 @@ def cap_threshold(cap: int) -> int:
 class TelemetryEngine:
     def __init__(self, cfg: CosmologyConfig) -> None:
         self.cfg = cfg
+        # historico (tamanho do componente por particula, velocidade) para o ICA
+        self._hist: list[tuple[np.ndarray, np.ndarray]] = []
         t = np.linspace(0.0, 1.0, 256)
         self.lut = (np.stack([np.clip(3 * t - 0.6, 0, 1),
                               np.clip(3 * t - 1.4, 0, 1),
@@ -1017,6 +1021,83 @@ class TelemetryEngine:
             out[yi] = (cs[y1 + 1 - 1, k:k + W] - cs[y0, k:k + W]
                        - cs[y1 + 1 - 1, 0:W] + cs[y0, 0:W])
         return out[iy, ix]
+
+    def record(self, u: Universe) -> None:
+        """Guarda (tamanho do componente por particula, velocidade) para o ICA.
+
+        Chamar uma vez por passo (custo: bincount + connected_components, ~1.5 ms).
+        Guarda no maximo `self.cfg.ica_window` amostras (ring buffer).
+        """
+        bi, bj, _ = u.active_bonds()
+        n = self.cfg.N
+        if bi.size == 0:
+            csz = np.ones(n, dtype=np.float32)
+        else:
+            from scipy.sparse import coo_matrix
+            from scipy.sparse.csgraph import connected_components
+            g = coo_matrix((np.ones(bi.size), (bi, bj)), shape=(n, n))
+            _, lab = connected_components(g, directed=False)
+            sizes = np.bincount(lab)
+            csz = sizes[lab].astype(np.float32)
+        spd = np.sqrt(np.sum(u.v * u.v, axis=1)).astype(np.float32)
+        self._hist.append((csz, spd))
+        w = int(getattr(self.cfg, "ica_window", 64))
+        if len(self._hist) > w:
+            self._hist.pop(0)
+
+    def ica(self, lag: int | None = None) -> float:
+        """INDICE DE CAUSACAO ASCENDENTE -- heuristica inventada. REFUTADA.
+
+        ICA(tau) = I(estrutura(t) ; |v(t+tau)|) - I(|v(t)| ; estrutura(t+tau))
+
+        ATENCAO: esta funcao NAO retorna uma medida (ver LICOES L21).
+        `probe_ica_stability.py` mostrou que o valor troca de sinal em ~50% das
+        janelas consecutivas dentro do MESMO regime (20-22 de 39), que a
+        amplitude temporal e' 13-19x o valor medio, e que nenhum par de regimes
+        separa efeito de ruido. O erro de amostragem de cada MI (~0.001 bits
+        com N=1500) e' maior que o sinal (~0.0005 bits).
+
+        Mantida no codigo apenas como registro do experimento e para nao perder
+        o instrumento caso um dia a estimativa melhore (ex.: MI com mais
+        amostras por bin, ou condicionada em densidade). NAO usar como fitness
+        e NAO reportar no HUD: `measure()` nao a inclui por esse motivo.
+
+        Precisa de self.record() sendo chamado a cada passo.
+        """
+        H = self._hist
+        if len(H) < 12:
+            return 0.0
+        lag = int(lag) if lag is not None else max(1, min(20, len(H) // 4))
+        T = len(H)
+        asc, desc = [], []
+        for t in range(T - lag):
+            c0, v0 = H[t]
+            c1, v1 = H[t + lag]
+            # quantizacao em tercis de cada instante (evita bins de histograma
+            # decidirem o resultado)
+            b0 = np.digitize(c0, [2, 5])
+            b1 = np.digitize(v1, np.percentile(v1, [33, 66]))
+            asc.append(TelemetryEngine._mi_cat(b0, b1))
+            a0 = np.digitize(v0, np.percentile(v0, [33, 66]))
+            a1 = np.digitize(c1, [2, 5])
+            desc.append(TelemetryEngine._mi_cat(a0, a1))
+        if not asc:
+            return 0.0
+        return float(np.mean(asc) - np.mean(desc))
+
+    @staticmethod
+    def _mi_cat(a: np.ndarray, b: np.ndarray) -> float:
+        """MI entre duas variaveis categoricas, em bits, sem histograma 2D."""
+        def h(x):
+            if x.size == 0:
+                return 0.0
+            _, c = np.unique(x, return_counts=True)
+            p = c / c.sum()
+            p = p[p > 0]
+            return float(-np.sum(p * np.log2(p)))
+        ha, hb = h(a), h(b)
+        key = a.astype(np.int64) * (int(b.max()) + 2) + b.astype(np.int64)
+        return float(max(0.0, ha + hb - h(key)))
 
     # -- relatorio ------------------------------------------------------------
     def measure(self, u: Universe) -> dict:

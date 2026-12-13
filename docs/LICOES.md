@@ -245,9 +245,17 @@ não é perturbação — é injeção contínua de energia. Mesmo com 40 passos
 
 ---
 
-## L17. Duas heurísticas novas que sobreviveram ao controle
+## L17. ICA: uma heurística que NÃO sobreviveu — e a lição de validá-la direito
 
-### H1 — Índice de Causalidade Ascendente (ICA)
+> **CORREÇÃO (registrada depois).** A versão original desta lição afirmava que o
+> ICA "sobreviveu ao controle" com razão 18× e era "a primeira métrica que
+> distingue corpo de não-corpo". **Isso estava errado.** Ver L21: medidas
+> repetidas no mesmo regime oscilam de −0.0033 a +0.0032, e o sinal que eu
+> reportei (+0.00054) é menor que essa própria variância. O erro foi comparar
+> **um valor de cada** condição, sem repetição. O texto abaixo fica como registro
+> do raciocínio; a conclusão válida é a da L21.
+
+### O que eu propus
 
 `ICA(τ) = I(estrutura(t) ; |v(t+τ)|) − I(|v(t)| ; estrutura(t+τ))`
 
@@ -255,7 +263,7 @@ Lê-se: o tamanho do componente em que a partícula está prediz a velocidade
 futura dela melhor do que a velocidade prediz o tamanho futuro? Se sim, o
 coletivo governa o indivíduo — seta causal apontando **para cima**.
 
-Medido (seed 3, 700 passos, MI discreta em tercis):
+### Primeira medição (seed 3, 700 passos, um valor por regime)
 
 ```
   lag   asc       desc      ICA
@@ -266,16 +274,28 @@ Medido (seed 3, 700 passos, MI discreta em tercis):
    20   0.01324   0.01270   +0.00054
 ```
 
-**Controles:**
-- gás puro (sem química): ICA = 0.00000 em todos os lags — **vácuo**, sem
-  variância de `csz` para correlacionar (a armadilha da L13).
-- ligações efêmeras (`form_prob=1`, `Ebond=0`, `rbreak=0.07` — liga e quebra
-  sempre, nenhum corpo persiste): ICA = **+0.00003 a ±0.00005**, plano, sem
-  tendência com o lag.
+Controles que rodei:
+- gás puro (sem química): ICA = 0.00000 — **vácuo**, sem variância de `csz`
+  para correlacionar (armadilha da L13/L18).
+- ligações efêmeras (`form_prob=1`, `Ebond=0`, `rbreak=0.07`): ICA = +0.00003,
+  plano.
 
-**Real vs controle: 18×.** O ICA é monotônico no lag como previsto, e o controle
-não-vácuo é plano. É a primeira métrica que invento e que **distingue corpo de
-não-corpo** sem medir um termo que eu escrevi.
+Comparei `+0.00054` com `+0.00003` e escrevi "18×". **Uma medição de cada.**
+
+### O que estava faltando
+
+Repetição. A L21 mostra que dentro do MESMO regime o ICA oscila
+`−0.0033 … +0.0032` conforme o instante escolhido, e que regimes diferentes
+(os mesmos 20 pontos de configuração) chegam a dar **sinais opostos**. A
+quantidade de informação disponível está no nível do ruído.
+
+**Lição de método, essa sim válida:** antes de comparar duas condições, medir a
+**variância dentro de cada condição**, com repetições independentes. Se o efeito
+é menor que o desvio dentro da condição, não há efeito. Foi exatamente o erro
+que cometi aqui depois de ter alertado contra ele nas L12/L15.
+
+**Código:** `probe_heuristicas.py` (proposta), `probe_ica_regimes.py` e
+`probe_ica_stability.py` (refutação).
 
 ### H3 — Lei de força coletiva
 
@@ -386,3 +406,81 @@ Três vezes nesta rodada declarei um controle "limpo" que não testava nada:
 são ambos degenerados não separa nada. O controle válido para o ICA foi o de
 **ligações efêmeras**: liga e quebra sempre, então `csz` varia (mecanismo ativo)
 mas nenhum corpo persiste (fenômeno ausente).
+
+---
+
+## L21. O ICA é ruído: a lição de medir a variância DENTRO da condição
+
+Fecha a L17. Ela termina com "0/4 pares separam efeito de ruído".
+
+### O sintoma que denunciou o erro
+
+Duas execuções do **mesmo regime**, mesma semente:
+- `probe_ica_regimes.py`: `quimica_forte = +0.002357`, `intermediario = −0.000825`
+- varredura manual: `quimica_forte` **negativo em 20/20 pontos**,
+  `intermediario` **positivo em 15/15**
+
+Sinais invertidos entre execuções não é sensibilidade — é ausência de medida.
+
+### A medida decisiva
+
+`probe_ica_stability.py --burn 800 --window 64 --reps 40 --lag 16` —
+40 janelas consecutivas de ICA por regime, mesma configuração e semente:
+
+```
+        regime       media     desvio         min         max  trocas
+           gas   +0.000000   0.000000   +0.000000   +0.000000     0/39
+ intermediario   +0.000481   0.001227   -0.002006   +0.004220    20/39
+ quimica_forte   +0.000371   0.001154   -0.003258   +0.003168    21/39
+      membrana   +0.000362   0.001387   -0.002922   +0.003977    22/39
+```
+
+**O sinal troca em ~metade das janelas** (20, 21, 22 de 39). Não há valor a
+reportar: o "resultado" é uma moeda.
+
+```
+                               par      efeito     3*ruido       veredito
+    quimica_forte vs intermediario    0.000110    0.003680          ruido
+              quimica_forte vs gas    0.000371    0.003463          ruido
+              intermediario vs gas    0.000481    0.003680          ruido
+         membrana vs quimica_forte    0.000009    0.004162          ruido
+```
+
+Amplitude dentro do regime = **13× a 19× o valor médio**. A dispersão temporal
+é uma ordem de grandeza maior que o efeito que eu queria medir.
+
+### Por que falhou (mecanismo, não desculpa)
+
+`ICA` subtrai duas MI estimadas sobre ~1500 partículas quantizadas em 3×3
+células. Cada MI tem erro de amostragem da ordem de `(K−1)²/(2N ln2)` ≈ 0.001
+bits — **maior que o próprio sinal**, que era 0.0005. Não é um problema de
+janela curta nem de lag mal escolhido: varri 4 janelas × 5 lags e o padrão de
+ruído se manteve. A grandeza não está no orçamento de informação disponível.
+
+### Erros de método (encadeados, os três meus)
+
+1. **Comparei um valor de cada condição.** Sem repetição, `+0.00054` vs
+   `+0.00003` parece 18×. Com repetição, ambos são indistinguíveis de zero.
+2. **Não medi a variância dentro da condição** antes de comparar condições. É o
+   teste mais barato que existe e eu o pulei — depois de ter escrito as L12 e
+   L15 justamente sobre isso.
+3. **Tomei um controle plano como prova de especificidade.** O controle era
+   plano porque *tudo* era plano. Um controle sem efeito não valida um efeito
+   inexistente; valida apenas que o experimento não produz efeito nenhum.
+
+### A regra que fica
+
+> **Antes de comparar duas condições, medir a dispersão de cada uma.**
+> Se `|média(A) − média(B)| < 3·max(sd_A, sd_B)`, não há efeito — ponto.
+> Barato, cego ao resultado e o único que separa sinal de moeda.
+
+Segunda regra, sobre o que serve de fitness:
+
+> **Uma métrica só pode virar fitness depois de separar regimes com
+> repetição.** Otimizar ruído não faz o universo evoluir; faz o otimizador
+> perseguir a semente.
+
+Fica portanto em aberto a proposta original — trocar a MI pelo ICA no `phi` —
+**cancelada por falta de base**. O `phi` continua com as métricas da L15.
+
+**Código:** `probe_ica_stability.py`; dados em `relatorios/ica_stability.json`.
