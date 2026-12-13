@@ -155,6 +155,11 @@ dentro para fora), acoplamento sinal→movimento, replicação.
 mecanismos ausentes por construção no modelo — anisotropia orientacional e
 transmutação de espécies. Ambos estão especificados em `docs/PESQUISA-EXTERNA.md`.
 
+Nota de rigor: a primeira versão da taxonomia chamava `maior=22` (1.5% da massa)
+de "BORDA DO CAOS". Isso era autopromoção e foi corrigido — o rótulo de
+emergência agora exige um termo de **integração** (MI corrigida > 0 ou
+`maior/N ≥ 0.20`), não só tamanho. Ver L11 em `docs/LICOES.md`.
+
 ---
 
 ## 6. O que nossa métrica precisa se tornar
