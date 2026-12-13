@@ -1095,3 +1095,101 @@ composição nunca vai passar do nulo, não importa quanta parede se adicione.
 Oito hipóteses, três aceitas e cinco refutadas, e **nenhuma membrana**. O que
 aprendi a não fazer: aumentar a força de uma peça que não é o gargalo. O gargalo
 agora é o **reator**, não a cerca.
+
+---
+
+## L29. O corpo e' uma MALHA, nao uma membrana -- e o k_bar nao pode funcionar
+
+A L28 prescreveu barreira de permeabilidade e implementei `k_bar`: reduz a
+difusao nas celulas onde ha' segmento de ligacao (`D_eff = D*(1-k_bar*wall)`).
+E' a fisica certa (membrana barra o fluxo de solvente). Mas ela **nao pode
+funcionar nesta topologia**, e agora isso esta medido.
+
+### A medida que mata
+
+`probe_malha3.py`, anel real de 14 nos:
+
+```
+parede cobre 97.8% do grid
+parede DENTRO do anel: 100.0%
+parede FORA  do anel:  97.8%
+razao dentro/fora = 1.023
+```
+
+**Razao 1.02.** A parede esta igualmente em todo lugar. Bloquear onde ha'
+ligacao bloqueia o universo inteiro, nao o contorno. Nao existe valor de
+`k_bar` que separe dentro de fora quando a razao e' 1.02.
+
+### Por que o corpo e' malha: nao ha' afinidade quimica
+
+Todas as 6 especies ligam com todas (`Eact=0` global). O corpo nao e' uma
+membrana com interior; e' um **emaranhado que preenche o dominio**.
+
+### Duas hipoteses testadas e ambas MORTAS
+
+**H1 -- seletividade de ligacao** (lipidio liga so' com lipidio, `Eact=1e3`
+nos outros pares):
+
+```
+      modo   lig   %lip  cobertura  razao   significativos
+  uniforme   601  68.7%     87.1%  1.038        0/2
+  seletivo   254 100.0%     98.1%  1.020        0/2
+```
+
+Hipotese morta, e **ao contrario**: com seletividade as ligacoes caem de 601
+para 254 mas a cobertura **sobe**. Os lipidios restantes formam cadeias longas
+que atravessam o universo.
+
+**H2 -- teto de resolucao** (a parede tem 1 celula de espessura; refinar o
+grid deveria derrubar a cobertura):
+
+```
+    W   lig   comprimento  cobertura  cob*W
+   64   601       27.04       100.0%  64.00
+   96   607       27.31        99.9%  95.93
+  128   607       27.31        99.7%  127.66
+  192   606       27.27        97.3%  186.79
+```
+
+Cobertura **resiste** ao refinamento (100% -> 97.3% quadruplicando W). Teto
+fisico: 27 unidades de comprimento de parede num domínio de lado 1.
+
+### Os dois bugs que produziriam falso positivo
+
+Este bloco existiu para ser um resultado e virou duas correcoes.
+
+**Bug 1 -- teste vacuo no braco `lip_solv`.** Solvente tem `V=0` (valencia
+zero), portanto **nunca liga**. O modo `lip_solv` deu números idênticos a
+`seletivo` (254, 97.3%, 1.028) e o script nao avisou: eu estava comparando a
+mesma coisa duas vezes. L18 de novo, sexta ocorrência no projeto.
+Correcao de projeto: **todo braco de varredura precisa provar que o mecanismo
+mexeu em algo**, com uma coluna que nao seja a resposta.
+
+**Bug 2 -- stride errado entre escritor e leitor.** `_wall_density` escrevia
+em `wall[cell*C]`; `_diffuse` lia `wall[cell]`. Dois conjuntos **disjuntos** de
+celulas. A difusao nunca viu a parede que o probe media -- o `k_bar` estava
+desligado na pratica enquanto o probe reportava 98% de cobertura. Corrigido
+para stride 1 nos dois. **O resultado nao mudou** (100% -> 97.3%), o que
+confirma que a conclusao sobrevive a correcao -- mas eu nao sabia disso quando
+reportei o número.
+
+### O teto que sobra e o que ele significa
+
+Não é mais geometria nem resolução. É **comprimento**:
+
+```
+606 ligacoes x l0=0.045 = 27.3 unidades de parede
+dominio = 1x1 ; celula em W=192 = 1/192
+comprimento/parede_do_dominio ~ 27 voltas
+```
+
+Um corpo com 606 ligações tem material para 27 voltas em torno da caixa. Ele
+**não pode** ser uma membrana com interior: tem material de sobra para cobrir
+tudo. Para haver membrana, o corpo precisa ter **muito menos ligação** e um
+anel fechado -- ou seja, valência baixa e seletiva, com o resto da matéria
+fora.
+
+Predição falsificável que fica: **a fração de cobertura deve cair
+proporcionalmente ao número de ligações.** Com 60 ligações (10x menos) a
+cobertura deveria ser ~10x menor. Se não for, o corpo se reorganiza para
+cobrir e a lei é outra.

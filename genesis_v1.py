@@ -112,6 +112,15 @@ class CosmologyConfig:
         self.rad_pattern = 0.85     # contraste fonte hidrotermal / vacuo
         self.energy_yield = 4.0     # energia interna por unidade de nutriente
         self.cons_rate = 0.35       # consumo maximo por passo de tempo
+        # AFINIDADE DE CONSUMO POR ESPECIE (mult. da cons_rate; 1.0 = todas).
+        # POR QUE ISSO E' FISICA E NAO REGRA: e' a mesma afinidade quimica do
+        # `Eact`/`Ebond` aplicada ao canal de nutriente. Um lipidio nao processa
+        # nutriente do mesmo modo que um catalisador -- isso e' quimica, nao
+        # comportamento. Nada aqui diz para onde ir ou o que fazer.
+        # O 0.0 do lipidio e' o ingrediente central: a cadeia nao consome, entao
+        # o interior de um anel lipidico drena o nutriente SEM reabastecer,
+        # enquanto fora o solvente mantem o campo. Ver L28 (predicao) e L29.
+        self.cons_mult = np.zeros(K) + 1.0
         # quimica
         self.V = np.array([0, 2, 3, 2, 2, 2], dtype=np.int64)
         self.l0 = np.full((K, K), 0.030)
@@ -151,6 +160,12 @@ class CosmologyConfig:
         # r_wall < distancia tipica entre particulas para nao travar o fluido.
         self.k_wall = 0.0
         self.r_wall = 0.020
+        # PERMEABILIDADE DA MEMBRANA (barreira no CAMPO, nao na particula).
+        # k_bar = 0 -> a ligacao e' transparente ao nutriente (default).
+        # k_bar = 1 -> o segmento bloqueia a difusao quase por completo.
+        # E' a peca que a L28 provou faltar: sem ela o campo reabastece o
+        # interior em ~D*dt e nenhum anel pode separar dentro de fora.
+        self.k_bar = 0.0
         self.seed = 1
 
         for k, v in over.items():
@@ -169,6 +184,12 @@ class CosmologyConfig:
             setattr(self, name, a)
         if int(self.pop.sum()) != int(self.N):
             raise ValueError(f"pop soma {int(self.pop.sum())} != N {self.N}")
+        cm = np.asarray(self.cons_mult, dtype=np.float64)
+        if cm.size == 1:
+            cm = np.full(K, float(cm.reshape(-1)[0]))
+        if cm.shape != (K,):
+            raise ValueError(f"cons_mult deve ser {K} (ou escalar)")
+        self.cons_mult = cm
 
     # -- serializacao ---------------------------------------------------------
     _SCALARS = ("N", "L", "rcut", "rcore", "kcore", "T_bath", "gamma",
@@ -176,11 +197,11 @@ class CosmologyConfig:
                 "cons_rate", "rbind", "rbreak", "form_prob", "bond_energy_cost",
                 "W", "H", "C", "D", "decay", "emit_rate", "phi_kappa",
                 "f_active", "chi", "ica_window", "k_bend", "bond_angle",
-                "bend_cap", "k_wall", "r_wall", "seed")
+                "bend_cap", "k_wall", "r_wall", "k_bar", "seed")
 
     def to_dict(self) -> dict:
         d = {n: getattr(self, n) for n in self._SCALARS}
-        for n in ("pop", "V", "A", "l0", "kbond", "Eact", "Ebond"):
+        for n in ("pop", "V", "A", "l0", "kbond", "Eact", "Ebond", "cons_mult"):
             d[n] = np.asarray(getattr(self, n)).tolist()
         return d
 
@@ -669,7 +690,8 @@ def _integrate(x, v, F, e, sp, phi, T, gamma, dt, L, f_active, metab, sensor_sp,
 
 @njit(cache=True, fastmath=True)
 def _field_sources(G, W, H, C, x, sp, phi, e, L, dt, emit_rate, cons_rate,
-                   rad_base, rad_pattern, energy_yield, sensor_sp, kappa):
+                   rad_base, rad_pattern, energy_yield, sensor_sp, kappa,
+                   cons_mult):
     """Radiacao -> nutriente; consumo e conversao em energia interna;
     emissores depositam sinal; sensores leem o gradiente e viram a fase."""
     dx = L / W
@@ -707,13 +729,17 @@ def _field_sources(G, W, H, C, x, sp, phi, e, L, dt, emit_rate, cons_rate,
         G[(iy1 * W + ix1) * C] += em * wx * wy
 
     for i in range(x.shape[0]):
+        cm = cons_mult[sp[i]]
+        if cm <= 0.0:
+            continue
         ix = int(x[i, 0] * inv_dx) % W
         iy = int(x[i, 1] * inv_dy) % H
         idx = (iy * W + ix) * C + 1
         avail = G[idx]
         if avail <= 1e-12:
             continue
-        take = avail if avail < cons_rate * dt else cons_rate * dt
+        want = cons_rate * cm * dt
+        take = avail if avail < want else want
         G[idx] = avail - take
         e[i] = min(1.0, e[i] + take * energy_yield)
 
@@ -733,12 +759,22 @@ def _field_sources(G, W, H, C, x, sp, phi, e, L, dt, emit_rate, cons_rate,
 
 
 @njit(cache=True, fastmath=True)
-def _diffuse(G, Gn, W, H, C, D, decay, dt, nsub):
+def _diffuse(G, Gn, W, H, C, D, decay, dt, nsub, wall, k_bar):
     """Difusao explicita com sub-passos para garantir estabilidade (r <= 0.2).
-    Ao final o resultado fica em G."""
+
+    `wall` = densidade de parede por celula (0 = livre, 1 = bloqueado).
+    `k_bar` = quanto a parede bloqueia a difusao (0 = transparente).
+
+    POR QUE A MEMBRANA TEM DE BARRAR O CAMPO E NAO SO' AS PARTICULAS:
+    `_wall_forces` (L28) impede o corpo de atravessar a ligacao, mas o
+    NUTRIENTE difunde pelo grid e nao sabe que existe ligacao. Medido na L28:
+    anel com 55 particulas dentro e TVD z=+1.00 -- o interior nao se distingue
+    de uma janela vazia porque o campo o reabastece em ~D*dt.
+    Uma membrana de verdade e' uma barreira de PERMEABILIDADE: reduz o fluxo
+    do solvente atraves da cadeia. Aqui isso e' `D_eff = D*(1-k_bar*wall)`.
+    """
     dts = dt / nsub
-    coef = D * dts
-    for _ in range(nsub):
+    for s in range(nsub):
         for iy in range(H):
             iy_up = ((iy + 1) % H) * W
             iy_dn = ((iy - 1) % H) * W
@@ -746,6 +782,13 @@ def _diffuse(G, Gn, W, H, C, D, decay, dt, nsub):
             for ix in range(W):
                 ix_up = (ix + 1) % W
                 ix_dn = (ix - 1) % W
+                blk = wall[iy_c + ix]
+                if blk <= 0.0:
+                    coef = D * dts
+                else:
+                    coef = D * dts * (1.0 - k_bar * blk)
+                    if coef < 0.0:
+                        coef = 0.0
                 for c in range(C):
                     cur = G[(iy_c + ix) * C + c]
                     lap = (G[(iy_c + ix_up) * C + c] + G[(iy_c + ix_dn) * C + c]
@@ -755,6 +798,49 @@ def _diffuse(G, Gn, W, H, C, D, decay, dt, nsub):
                     Gn[(iy_c + ix) * C + c] = val if val > 0.0 else 0.0
         for k in range(G.shape[0]):
             G[k] = Gn[k]
+
+
+@njit(cache=True, fastmath=True)
+def _wall_density(wall, W, H, C, bi, bj, x, n_bonds, L, r_cell):
+    """Marca em `wall[]` as celulas do grid que um segmento de ligacao ocupa.
+
+    E' a ponte entre a quimica (ligacoes como segmentos) e o campo de difusao.
+    Sem isto o nutriente atravessa a membrana como se ela nao existisse
+    (L28: anel com 55 particulas dentro, TVD z=+1.00).
+    """
+    inv_dx = W / L
+    inv_dy = H / L
+    half = 0.5 * L
+    for k in range(n_bonds):
+        if bi[k] < 0 or bj[k] < 0:
+            continue
+        ax = x[bi[k], 0]
+        ay = x[bi[k], 1]
+        bx = x[bj[k], 0] - ax
+        by = x[bj[k], 1] - ay
+        if bx > half:
+            bx -= L
+        elif bx < -half:
+            bx += L
+        if by > half:
+            by -= L
+        elif by < -half:
+            by += L
+        nstep = int(math.ceil(math.sqrt(bx * bx + by * by) * inv_dx * 2.0))
+        if nstep < 1:
+            nstep = 1
+        for s in range(nstep + 1):
+            t = s / nstep
+            px = ax + t * bx
+            py = ay + t * by
+            ix = int(px * inv_dx) % W
+            iy = int(py * inv_dy) % H
+            # BUG CORRIGIDO: antes escrevia em wall[cell*C] enquanto _diffuse
+            # le wall[cell] (stride 1 vs C). Eram conjuntos DISJUNTOS de
+            # celulas: a difusao nunca via a parede que o probe media. O 98%
+            # de cobertura era artefato dessa dessincronizacao.
+            cell = iy * W + ix
+            wall[cell] = 1.0
 
 
 @njit(cache=True, fastmath=True)
@@ -862,6 +948,7 @@ class Universe:
         self.bonded = np.zeros((n, n), dtype=np.bool_)
         self.cat_n = np.zeros(n, dtype=np.int64)
         self.G = np.zeros(c.W * c.H * c.C)
+        self.wall = np.zeros(c.W * c.H * c.C)
         self.Gn = np.zeros(c.W * c.H * c.C)
         self.diss = np.zeros(1)
         self.n_bonds = 0
@@ -957,11 +1044,17 @@ class Universe:
                    c.T_bath, c.gamma, DT, c.L, c.f_active, c.metab_rate,
                    SENSOR_SP, self.diss)
         _field_sources(self.G, c.W, c.H, c.C, self.x, self.sp, self.phi,
-                       self.e, c.L, DT, c.emit_rate, c.cons_rate, c.rad_base,
-                       c.rad_pattern, c.energy_yield, SENSOR_SP, c.phi_kappa)
+                       self.e, c.L, DT, c.emit_rate, c.cons_rate,
+                       c.rad_base, c.rad_pattern, c.energy_yield,
+                       SENSOR_SP, c.phi_kappa, c.cons_mult)
         dx2 = (c.L / c.W) ** 2
         nsub = max(1, int(math.ceil(c.D * DT / (0.2 * dx2))))
-        _diffuse(self.G, self.Gn, c.W, c.H, c.C, c.D, c.decay, DT, nsub)
+        if c.k_bar > 0.0:
+            self.wall[:] = 0.0
+            _wall_density(self.wall, c.W, c.H, c.C, self.bi, self.bj, self.x,
+                          self.n_bonds, c.L, c.r_wall)
+        _diffuse(self.G, self.Gn, c.W, c.H, c.C, c.D, c.decay, DT, nsub,
+                 self.wall, c.k_bar)
         # energia injetada pela componente nao-reciproca (unidades de energia)
         self.power_window += power * DT
         self.diss_window += self.diss[0]
