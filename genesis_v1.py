@@ -131,6 +131,12 @@ class CosmologyConfig:
         self.emit_rate = 2.5
         self.phi_kappa = 2.2
         self.f_active = 1.6
+        # quimiotaxia: sensores e lipidios sentem o gradiente do sinal.
+        # chi=0 desliga (comportamento anterior). Termo (i) de IAS: e' fisica
+        # local (forca proporcional a um gradiente, como eletroforese), nao
+        # regra de decisao. Ver docs/FASE2-DECISOES.md.
+        self.chi = 0.0
+        self.chi_species = np.array([False, True, False, False, False, True])
         self.seed = 1
 
         for k, v in over.items():
@@ -155,7 +161,7 @@ class CosmologyConfig:
                 "metab_rate", "rad_base", "rad_pattern", "energy_yield",
                 "cons_rate", "rbind", "rbreak", "form_prob", "bond_energy_cost",
                 "W", "H", "C", "D", "decay", "emit_rate", "phi_kappa",
-                "f_active", "seed")
+                "f_active", "chi", "seed")
 
     def to_dict(self) -> dict:
         d = {n: getattr(self, n) for n in self._SCALARS}
@@ -525,6 +531,42 @@ def _sample_field(G, W, H, C, x, L, out):
 
 
 @njit(cache=True, fastmath=True)
+def _field_gradient(G, W, H, C, x, L, gx, gy):
+    """Gradiente do canal de sinal avaliado na posicao de cada particula.
+
+    Diferencas centrais na grade, interpolacao bilinear na posicao. E' o
+    gradiente LOCAL do campo -- a mesma informacao que um quimico "sente" ao
+    difundir. Habilita quimiotaxia sem nenhuma regra de decisao.
+    """
+    dx = L / W
+    dy = L / H
+    invx = 1.0 / dx
+    invy = 1.0 / dy
+    for i in range(x.shape[0]):
+        fx = x[i, 0] * invx
+        fy = x[i, 1] * invy
+        ix = int(fx) % W
+        iy = int(fy) % H
+        tx = fx - int(fx)
+        ty = fy - int(fy)
+        # quatro vizinhos do canal 0 (sinal)
+        x0 = ix
+        x1 = (ix + 1) % W
+        y0 = iy
+        y1 = (iy + 1) % H
+        gx00 = (G[(y0 * W + ((x0 + 1) % W)) * C] - G[(y0 * W + ((x0 - 1) % W)) * C]) * 0.5 * invx
+        gx10 = (G[(y0 * W + ((x1 + 1) % W)) * C] - G[(y0 * W + ((x1 - 1) % W)) * C]) * 0.5 * invx
+        gx01 = (G[(y1 * W + ((x0 + 1) % W)) * C] - G[(y1 * W + ((x0 - 1) % W)) * C]) * 0.5 * invx
+        gx11 = (G[(y1 * W + ((x1 + 1) % W)) * C] - G[(y1 * W + ((x1 - 1) % W)) * C]) * 0.5 * invx
+        gy00 = (G[(((y0 + 1) % H) * W + x0) * C] - G[(((y0 - 1) % H) * W + x0) * C]) * 0.5 * invy
+        gy10 = (G[(((y0 + 1) % H) * W + x1) * C] - G[(((y0 - 1) % H) * W + x1) * C]) * 0.5 * invy
+        gy01 = (G[(((y1 + 1) % H) * W + x0) * C] - G[(((y1 - 1) % H) * W + x0) * C]) * 0.5 * invy
+        gy11 = (G[(((y1 + 1) % H) * W + x1) * C] - G[(((y1 - 1) % H) * W + x1) * C]) * 0.5 * invy
+        gx[i] = (gx00 * (1 - tx) + gx10 * tx) * (1 - ty) + (gx01 * (1 - tx) + gx11 * tx) * ty
+        gy[i] = (gy00 * (1 - tx) + gy10 * tx) * (1 - ty) + (gy01 * (1 - tx) + gy11 * tx) * ty
+
+
+@njit(cache=True, fastmath=True)
 def _compact(bi, bj, act, ages, n_bonds, obi, obj, oact, oages):
     m = 0
     for k in range(n_bonds):
@@ -535,6 +577,26 @@ def _compact(bi, bj, act, ages, n_bonds, obi, obj, oact, oages):
             oages[m] = ages[k]
             m += 1
     return m
+
+
+@njit(cache=True, fastmath=True)
+def _chemotaxis(x, sp, gx, gy, chi_species, chi, F):
+    """Forca proporcional ao gradiente do sinal, so nas especies sensiveis.
+
+    v ~ chi * grad(G)  e' a mesma estrutura de uma deriva eletroforetica: uma
+    forca constitutiva que responde a um campo local, sem nenhuma decisao.
+    Sobe o gradiente (chi>0 = atrai para onde o sinal e' forte).
+    """
+    if chi == 0.0:
+        return 0.0
+    acc = 0.0
+    for i in range(x.shape[0]):
+        if not chi_species[sp[i]]:
+            continue
+        F[i, 0] += chi * gx[i]
+        F[i, 1] += chi * gy[i]
+        acc += chi * (gx[i] * gx[i] + gy[i] * gy[i]) ** 0.5
+    return acc
 
 
 # ----------------------------------------------------------------------------
@@ -575,6 +637,8 @@ class Universe:
         self.pux = np.zeros(0)
         self.puy = np.zeros(0)
         self.pdr = np.zeros(0)
+        self.gx = np.zeros(n)
+        self.gy = np.zeros(n)
 
     def reset(self, seed: int) -> None:
         self._alloc()
@@ -631,6 +695,11 @@ class Universe:
             c.rbind, c.form_prob, c.bond_energy_cost, self.cat_n)
         if self.n_bonds > cap_threshold(self.cap):
             self._compact_bonds()
+        # quimiotaxia: precisa do gradiente ANTES de integrar
+        if c.chi != 0.0:
+            _field_gradient(self.G, c.W, c.H, c.C, self.x, c.L, self.gx, self.gy)
+            _chemotaxis(self.x, self.sp, self.gx, self.gy,
+                        c.chi_species, c.chi, self.F)
         _integrate(self.x, self.v, self.F, self.e, self.sp, self.phi,
                    c.T_bath, c.gamma, DT, c.L, c.f_active, c.metab_rate,
                    SENSOR_SP, self.diss)
@@ -844,6 +913,31 @@ class TelemetryEngine:
         null = float(np.mean(nulls))
         return max(0.0, obs - null), null
 
+    @classmethod
+    def mutual_info_significance(cls, sig: np.ndarray, speed: np.ndarray,
+                                 bins: int = 8, shuffles: int = 30,
+                                 rng: np.random.Generator | None = None
+                                 ) -> tuple[float, float, float]:
+        """MI corrigida + z-score contra o nulo embaralhado.
+
+        Subtracao da media e' insuficiente para decidir se ha acoplamento: o
+        nulo tem desvio-padrao ~0.004 bits e o ruido flutua +-1 sigma. Medido
+        em 8 blocos de 1000 passos (seed 3): z variou de -1.16 a +1.24, isto e',
+        NENHUM acoplamento. Reportar `MI=0.0014` como sinal seria mentira.
+        Devolve (mi_corrigida, nulo_medio, z). Acoplamento real exige z >= 3.
+        """
+        r = rng if rng is not None else np.random.default_rng(4242)
+        obs = cls.mutual_info(sig, speed, bins)
+        s = sig.copy()
+        nulls = np.empty(shuffles)
+        for i in range(shuffles):
+            r.shuffle(s)
+            nulls[i] = cls.mutual_info(s, speed, bins)
+        mu = float(nulls.mean())
+        sd = float(nulls.std())
+        z = (obs - mu) / sd if sd > 1e-12 else 0.0
+        return max(0.0, obs - mu), mu, float(z)
+
     # -- relatorio ------------------------------------------------------------
     def measure(self, u: Universe) -> dict:
         c = u.cfg
@@ -855,7 +949,10 @@ class TelemetryEngine:
         sig = np.empty(c.N)
         _sample_field(u.G, c.W, c.H, c.C, u.x, c.L, sig)
         speed = np.sqrt(np.sum(u.v * u.v, axis=1))
-        mi, mi_null = self.mutual_info_corrected(sig, speed)
+        mi, mi_null, mi_z = self.mutual_info_significance(sig, speed, bins=8,
+                                                          shuffles=30)
+        # acoplamento so conta se for estatisticamente distinguivel do nulo
+        mi = mi if mi_z >= 3.0 else 0.0
         ke = u.kinetic_energy()
         # fluxo de potencia nao-reciproca / dissipacao viscosa (adimensional)
         ne = u.power_window / (u.diss_window + 1e-12)
@@ -892,6 +989,8 @@ class TelemetryEngine:
             "polar_order": round(u.polar_order(), 5),
             "noneq_ratio": round(ne, 5), "mutual_info_bits": round(mi, 6),
             "mutual_info_null_bits": round(mi_null, 6),
+            "mutual_info_z": round(mi_z, 3),
+            "mutual_info_significant": bool(mi_z >= 3.0),
             "mean_internal_energy": round(float(np.mean(u.e)), 5),
             "field_signal_mean": round(float(np.mean(u.G[0::c.C])), 6),
             "field_nutrient_mean": round(float(np.mean(u.G[1::c.C])), 6),
@@ -942,7 +1041,8 @@ class TelemetryEngine:
         # sensorial (MI corrigida > 0), ou uma molecula que domine a massa.
         # Ver docs/LICOES.md L9 e L11.
         mass_frac = largest / max(1, c.N)
-        has_sensing = mi > 5e-4
+        # MI ja chega zerada se nao passou no teste de significancia (z>=3)
+        has_sensing = mi > 0.0
         if largest >= 12 and cv > 1.6 * cv_poisson and (has_sensing or mass_frac >= 0.20):
             return "BORDA DO CAOS (emergencia detectada)", (
                 f"maior={largest} ({mass_frac:.1%} da massa) cv={cv:.2f} "

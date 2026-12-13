@@ -177,7 +177,7 @@ function hud(s){
     ['aglomeracao cv',(r.clustering_cv||0).toFixed(2)],
     ['entropia H_norm',(r.shannon_norm||0).toFixed(3)],
     ['complex. LZ',(r.lz_ratio||0).toFixed(3)],
-    ['MI sinal-mov',(r.mutual_info_bits||0).toFixed(4)],
+    ['MI sinal-mov',(r.mutual_info_bits||0).toFixed(4)+(r.mutual_info_significant?' (z='+(r.mutual_info_z||0).toFixed(1)+')':' (n.s.)')],
     ['fora do equil.',(r.noneq_ratio||0).toFixed(2)],
     ['energia interna',(r.mean_internal_energy||0).toFixed(3)]];
   document.getElementById('rows').innerHTML=rows.map(
