@@ -1551,3 +1551,74 @@ Essa e' a proxima medida. Nao e' mais `k_bar`, nao e' mais afinidade: e'
 **distribuicao do tamanho do anel sob variacao de parametros de polimerizacao**,
 com a mesma disciplina de sd/n/controle que produziu o unico resultado solido
 da rodada.
+
+---
+
+## L35. Re-medicao pos-bug: o "teto fisico" era 1/W, e o k_bar e' dependente de grid
+
+As notificacoes atrasadas de `probe_resolucao` e `probe_cobertura` reportavam
+"TETO FISICO" e "PREDICAO FALHOU". Ambas rodaram **antes** da correcao do bug
+do `act[]` (L30). Re-medido:
+
+```
+    W   lig   compr      cob   cob*W
+   64   606   27.27    44.9%   28.73
+   96   613   27.58    32.4%   31.09
+  128   608   27.36    24.3%   31.06
+  192   611   27.49    17.4%   33.35
+```
+
+Cobertura cai 44.9% -> 17.4%; `cob*W` fica constante (28.7 a 33.4, cv ~0.06).
+**E' lei de escala 1/W**, nao teto fisico. A conclusao anterior era do bug.
+
+### O achado serio: o salto e' dependente de resolucao
+
+```
+W    k_bar=0.00   k_bar=0.99    diferenca   t
+96     0.3577       0.3679      +0.0102    +1.82
+192    0.1068       0.1089      +0.0021    +1.97
+```
+
+Duas coisas erradas de uma vez:
+
+1. **O salto cai 3.3x ao refinar o grid** com fisica identica (0.358 -> 0.107).
+   Ele nao e' invariante de grid: e' medido a "2 celulas de distancia", entao
+   refinar reduz a distancia fisica e o gradiente medido.
+2. **O efeito do `k_bar` tambem cai** (+0.0102 -> +0.0021): a barreira tem 1
+   celula de espessura, entao refinar o grid a afina e a resistencia total
+   desaparece.
+
+### O que isso invalida e o que preserva
+
+INVALIDA: qualquer conclusao sobre **magnitude** do salto. Os 0.346 da L33 sao
+numero de W=96, nao propriedade do universo.
+
+INVALIDA DEFINITIVAMENTE: o `k_bar` como mecanismo. Se o efeito depende da
+espessura de 1 celula, ele nao e' fisica -- e' discretizacao. Um modelo correto
+precisaria de `k_bar * dx` como resistencia por unidade de comprimento.
+
+PRESERVA: a **dose-resposta de `cons_mult` dentro de W=96** (t ate -9.12). Ela
+compara condicoes no MESMO grid, entao a comparacao e' valida mesmo que a
+magnitude absoluta nao seja. A direcao e a monotonicidade sobrevivem.
+
+### Regra que fica (a mais importante do projeto ate' aqui)
+
+**Toda metrica precisa de teste de invariancia de grid antes de virar
+resultado.** Se o numero muda ao refinar o grid com a mesma fisica, ele mede a
+discretizacao, nao o universo.
+
+Isso deveria ter sido feito na L27 (eficiencia do anel), na L28 (TVD) e na L33
+(salto). Nenhuma dessas metricas foi testada sob refinamento ate' agora.
+
+### Checklist obrigatorio para toda metrica nova
+
+```
+1. mecanismo ativo?        (coluna que prova que mexeu em algo)   L18
+2. nulo correto?           (posicao/embaralhamento)              L21
+3. variancia interna?      (sd entre seeds)                      L21
+4. controle nao-vacuo?     (wall_probe, braco que muda)          L32
+5. INVARIANCIA DE GRID?    (W=96 vs W=192 com mesma fisica)      L35
+```
+
+O item 5 e' o que faltava desde a L27. Sem ele, 3 das 8 licoes do bloqueio
+"membrana" foram concluidas com numeros que nao sobrevivem ao refinamento.
