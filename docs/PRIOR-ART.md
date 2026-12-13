@@ -126,3 +126,73 @@ A busca de prior art **corrigiu o programa** duas vezes nesta rodada:
 
 Sem a busca eu teria registrado "a lei de curvatura falhou". Com a busca, o
 registro correto é "estamos 3× fora do regime onde a lei vale".
+
+---
+
+## 6. Espectro de dilatação (L42) — escrutínio honesto
+
+### O que JÁ EXISTE, e é próximo
+
+**Dilatação/erosão + funcionais de Minkowski.** Medir volume, área,
+curvatura integral e característica de Euler-Poincaré sob erosões/dilatações
+sucessivas de uma estrutura binária é técnica estabelecida em física
+estatística e meios porosos: Mecke (introdução), hoje família padrão de
+descritores de meios porosos, solos, etc.
+
+**Persistência morfológica.** "A multi-parameter persistence framework for
+mathematical morphology" (Sci. Rep. s41598-022-09464-7) — operações
+morfológicas formam uma filtração multiparâmetro e persistent homology extrai
+topologia e geometria. "MMPersistence" (arXiv:2602.15502) — filtração por
+dilatação/fechamento mede robustez de redes (mitocôndrias).
+
+**Robustez de poro por persistência.** Herring et al. (Water Resources
+Research 2019) — persistência de nascimento/morte de features β0/β1 relaciona
+microestrutura e retenção capilar em arenitos.
+
+Ou seja: **dilatar e medir robustez não é novo. É padrão em análise de imagem
+porosa.**
+
+### O que a busca NÃO encontrou
+
+1. Usar **area isolada** (não classe topológica) como o funcional
+   transportado pela filtração, para **distinguir membrana de espuma**.
+   A literatura mede poros, fibras, canais em imagens reais; não classifica
+   "isto é membrana" contra controle nulo em dinâmica simulada.
+
+2. A formulação explícita da diferença:
+   ```
+   homologia H1 vê "havia um laço"        -> verdade, irrelevante
+   Sigma(r)   vê "havia área isolada"     -> falso, não havia
+   ```
+   Esse enunciado — de que a classe topológica e a medida isolada respondem
+   de forma diferente ao mesmo furo — não apareceu escrito nas buscas.
+
+3. A classificação ternária MEMBRANA / ESPUMA / ABERTO por (R, τ) com
+   validação em formas de resposta conhecida e controle pareado de mecanismo.
+
+### Veredito de novidade, sem inflar
+
+```
+Componente                              Status
+dilatação + Minkowski sob filtro        CONHECIDO (Mecke)
+persistência morfológica                CONHECIDO (s41598-022-09464-7)
+robustez de poro por persistência       CONHECIDO (Herring 2019)
+área isolada como funcional             NÃO ENCONTRADO — possivelmente novo
+distinção laço vs área isolada          NÃO ENCONTRADO — formulação nossa
+classificação membrana/espuma/aberto    NÃO ENCONTRADO — nosso
+```
+
+**Não é "matemática nova" no sentido de um ramo novo.** É uma **escolha
+diferente de funcional** dentro de uma moldura existente, com uma consequência
+conceitual específica (a distinção laço/área) e uma aplicação que a literatura
+não faz (classificar compartimento emergente em vida artificial contra
+controle nulo de mecanismo).
+
+Dizer mais que isso seria inflar. Dizer menos seria esconder que a distinção
+laço/área é real e que ela resolveu o que 17 lições não resolveram.
+
+### O que ainda falta para virar resultado
+
+O controle pareado (mesma densidade, `k_bend` on/off, n=8) está rodando.
+Sem ele, `σ=0.0014` vs `0.7611` é uma diferença entre duas execuções, não um
+efeito medido. **Nada aqui entra como resultado antes desse t.**
