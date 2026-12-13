@@ -878,3 +878,105 @@ comparando o maior anel observado (17 nós) com os 37 necessários. Está errado
 **geometria** — 0.004 de eficiência, não 17 vs 37 nós.
 
 **Código:** varredura inline; dados em `relatorios/compartimento.json`.
+
+---
+
+## L27. Rigidez de curvatura funciona (18x) e o "interior vazio" era BUG MEU
+
+Duas correções e uma medida nova. A primeira é um acerto de mecanismo, a segunda
+é um erro de leitura que quase publiquei.
+
+### O que a L26 prescreveu e foi implementado
+
+A L26 concluiu: *o anel existe e está amassado; falta energia de curvatura.*
+Implementado como `_bend_forces` — energia de ângulo triplo
+`E = ½·k_bend·(θ−β)²` com gradiente exato atuando em `F`:
+
+```
+a = x_i − x_j ,  b = x_k − x_j
+d(ang)/d(x_i) = (1/|a|)·(cos(ang)·â − b̂)/sin(ang)
+F = −k_bend·(ang − β)·d(ang)/d(x)
+```
+
+**Diferença crítica em relação ao mecanismo refutado na L22:** o filtro de cone
+*recusava* ligações fora do ângulo (528→57 ligações, matava a química). A energia
+de curvatura deixa a ligação **existir** e cobra o preço da dobra. É o
+`bending stiffness` de polímeros.
+
+Calibração confirmada 5/5 com `k_bend=0` (default), `phi` idêntico.
+
+### Eficiência do anel: 0.164 → 2.976 (18×)
+
+β=120°, `l0=0.022`, 1500 passos, seed 11:
+
+```
+ k_bend   lig  maior  ciclos  area_max  efic_med  %caixa
+   0.02   619    113      42   0.00553     0.273    0.55
+   0.05   622    187      46   0.01078     0.276    1.08
+   0.10   612    108      41   0.00815     2.373    0.81
+   0.15   609     93      43   0.01112     2.976    1.11
+   0.20   604    111      33   0.00812     0.687    0.81
+   0.30   574     82      29   0.00723     2.107    0.72
+   0.50   477     68      13   0.00562     4.879    0.56
+```
+
+A dobra foi resolvida. **Mas a predição falsificável da L26 foi falsificada no
+segundo braço**: ela dizia "se a eficiência subir e a área não subir, o bloqueio
+é outro". Eficiência subiu 18×, área cercada só 0.39% → 1.11% da caixa.
+
+### O trade-off que os dados revelaram
+
+`l0` × `k_bend` (1500 passos, seed 11):
+
+```
+    l0  k_bend   lig  maior  nos_ciclo  area_max   efic  %caixa
+ 0.022    0.15   609     93         --   0.01112  2.976    1.11   tenso, pequeno
+ 0.030    0.15   604    116         15   0.01812  1.141    1.81
+ 0.045    0.15   587    115         36   0.02188  0.105    2.19   grande, dobrado
+ 0.060    0.15   586     85         --   0.00904  0.130    0.90
+```
+
+Os dois requisitos **brigam**: `l0` pequeno dá anel tenso mas pequeno; `l0`
+grande dá anel grande mas dobrado (0.105 de eficiência). Nenhum ponto combina.
+
+### O erro que quase publiquei: "interior vazio" era bug
+
+`probe_compartimento.py` reportava sempre **"particulas dentro = 0 | fora =
+1500"** e a L26 foi escrita com essa leitura. Era **bug**:
+
+```python
+p = u.x[i] - c                    # ponto RELATIVO ao centro
+inside[i] = ponto_em_poligono(p + c - c, poly)   # +c-c e' no-op!
+# o poligono `poly` esta em coordenadas ABSOLUTAS
+# -> todo ponto caia fora, sempre, em qualquer regime
+```
+
+Corrigido replicando o polígono nas 9 imagens periódicas e testando o ponto
+absoluto. Com a correção, no mesmo regime que reportava 0:
+
+**58 partículas dentro** do anel de 36 nós (2.19% da caixa).
+
+Composição dentro vs fora:
+
+```
+       especie     dentro       fora
+      solvente     0.5172     0.5825
+       lipidio     0.1379     0.2025
+   catalisador     0.0690     0.0388    1.78x enriquecido
+          MonA     0.1034     0.0583    1.77x enriquecido
+          MonB     0.1034     0.0583    1.77x enriquecido
+        sensor     0.0690     0.0596
+  TVD(dentro, fora) = 0.1298
+```
+
+### O que NÃO está provado ainda
+
+TVD = 0.13 **não é compartimento** por si só: o anel está numa região densa, e
+densidade local sozinha produz diferença de composição. O controle nulo
+obrigatório (mesma forma, mesma área, posição aleatória, 200 repetições, L18/L21)
+está registrado em `probe_compartimento_nulo.py`. **Sem esse controle passar de
+|z| ≥ 3, não há compartimento** — só uma região densa com um laço em volta.
+
+Regra que fica: **toda medida de "dentro vs fora" precisa de nulo de posição**,
+não só de nulo de embaralhamento, porque a geo­metria amostra o campo de
+densidade de forma enviesada.

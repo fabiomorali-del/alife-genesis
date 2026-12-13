@@ -34,6 +34,7 @@ Uso:
 """
 import argparse
 import json
+import math
 import os
 
 import numpy as np
@@ -135,12 +136,21 @@ def main():
     ap.add_argument("--ebond", type=float, default=3.0)
     ap.add_argument("--rbreak", type=float, default=0.090)
     ap.add_argument("--area_min", type=float, default=0.05)
+    ap.add_argument("--k_bend", type=float, default=0.0)
+    ap.add_argument("--beta", type=float, default=120.0)
+    ap.add_argument("--l0", type=float, default=0.0)
     args = ap.parse_args()
     os.makedirs("relatorios", exist_ok=True)
 
     cfg = G.CosmologyConfig(
         seed=args.seed, form_prob=0.85, Eact=np.zeros((6, 6)),
         rbind=0.045, Ebond=np.full((6, 6), args.ebond), rbreak=args.rbreak)
+    if args.k_bend:
+        cfg.k_bend = args.k_bend
+        cfg.bond_angle = math.radians(args.beta)
+    if args.l0:
+        cfg.l0 = np.full((6, 6), args.l0)
+        cfg._arrays()
     u = G.Universe(cfg)
     for _ in range(args.steps):
         u.step()
@@ -213,12 +223,18 @@ def main():
     print("TESTE 2: separacao dentro/fora (composicao quimica)")
     print("=" * 78)
     poly = maior["poly"]
-    c = np.mean(np.array(poly), axis=0)
+    # BUG CORRIGIDO: antes esta linha fazia `p = u.x[i] - c` e passava
+    # `p + c - c` (que e' o proprio p, relativo) contra um poligono em
+    # coordenadas ABSOLUTAS -> todo ponto caia fora e o teste reportava
+    # "interior vazio" sempre. Agora o poligono e' replicado nas 9 imagens
+    # periodicas e o ponto absoluto e' testado contra cada uma.
     inside = np.zeros(cfg.N, dtype=bool)
-    for i in range(cfg.N):
-        p = u.x[i] - c
-        p -= L * np.round(p / L)
-        inside[i] = ponto_em_poligono(p + c - c, poly)
+    for dx in (-L, 0.0, L):
+        for dy in (-L, 0.0, L):
+            sh = np.array([dx, dy])
+            for i in range(cfg.N):
+                if not inside[i] and ponto_em_poligono(u.x[i] + sh, poly):
+                    inside[i] = True
     # contagem por especie, normalizada
     h_in = np.bincount(u.sp[inside], minlength=6).astype(float)
     h_out = np.bincount(u.sp[~inside], minlength=6).astype(float)
