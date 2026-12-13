@@ -1491,3 +1491,63 @@ As anteriores falharam por estimador (volume, sd 0.48) nao por ausencia de
 efeito. Com a metrica certa, **um efeito que sempre esteve la' aparece com
 t=-9**. Isso e' a licao central do projeto: **antes de concluir que um
 mecanismo nao funciona, provar que a metrica tem precisao para ve-lo.**
+
+---
+
+## L34. Fecho da rodada: o salto e' solido, o volume nao
+
+Ultima tentativa do elo 4: afinidade **invertida** (lipidio consome 3x o meio,
+para que o lado da cadeia fique pobre e o interior drene).
+
+```
+cons_lip   interior (contraste)   sd     n   significativos
+   1.0          -0.0703         0.2303   8        0/8
+   3.0          -0.2127         0.3660   8        0/8
+```
+
+Direcao correta (-0.070 -> -0.213, interior esvazia mais) mas **n=8 e sd=0.37
+dao t=-0.93**. O volume continua sendo o estimador errado: a variancia esta no
+objeto (anel de 13-43 nos, interior heterogeneo), nao no numero de amostras.
+
+### O placar honesto da rodada
+
+```
+metrica                    efeito      sd      t      veredito
+salto na parede (L33)      0.0566    0.008   -9.12   SOLIDO (dose-resposta)
+volume do interior (L34)   0.1424    0.30    -0.93   NAO SEPARA
+barreira k_bar (L32)       0.0032    0.006   +0.56   REFUTADO
+```
+
+Uma metrica separa, duas nao. E a que separa mede **a cadeia**, nao o interior.
+
+### O que existe hoje, sem exagero
+
+O motor tem hoje, com default desligado:
+
+```
+k_bend     rigidez de curvatura    eficiencia do anel 0.164 -> 2.976  (18x)
+cons_mult  afinidade por especie   gradiente na parede, dose-resposta  (t=-9.1)
+k_wall     volume excluido         parede concentrada 1.54x
+k_bar      permeabilidade          REFUTADO (t=+0.56)
+wall_probe controle de parede      permite medir sem bloquear
+```
+
+Existe **gradiente de nutriente atraves de uma cadeia lipidica**, controlavel e
+monotonico. **Nao existe membrana**: nao ha' anel grande o bastante com interior
+mensuravel de forma estavel.
+
+### A pergunta que fecha a rodada
+
+O salto na parede e' real e forte. O volume do interior nao e' mensuravel com o
+anel atual. Entao:
+
+> **O anel pequeno e' um limite do motor ou do tempo de simulacao?**
+
+Se aneis de 40+ nos aparecerem com mais passos (ou mais lipidios, ou `rbind`
+maior), o elo 4 se torna mensuravel. Se nao aparecerem, o motor tem um teto
+estrutural no tamanho do anel -- e esse teto, sim, seria fisico.
+
+Essa e' a proxima medida. Nao e' mais `k_bar`, nao e' mais afinidade: e'
+**distribuicao do tamanho do anel sob variacao de parametros de polimerizacao**,
+com a mesma disciplina de sd/n/controle que produziu o unico resultado solido
+da rodada.
