@@ -81,3 +81,67 @@ alcançável — checar primeiro se o motor consegue produzir aquilo.
 
 **Código:** `probe_autopoiese.py`. Previsão falsificável: se IAT for alto mas o
 maior componente for 0 ou todos, a heurística está errada.
+
+---
+
+## L14. Quimiotaxia: acoplamento real, mas tautológico — e destrói agregação
+
+**O teste.** Implementei `v ~ chi·∇G` (termo que os dois conselheiros da
+comissão colocaram em 1º lugar por impacto/custo). Varredura de `chi` com MI
+entre sinal e velocidade, e uma heurística nova de **lag temporal** para
+distinguir acoplamento contemporâneo de causal.
+
+**Resultado (seed 3, 1500 passos, nulo de deslocamento circular):**
+```
+  chi   exc(0)   tau*  z(t*)   exc(t*)    IAC   lig  maior
+  0.0  -0.00025    0    -1.0  -0.00025  +0.000   496     55
+  0.5  -0.00069    0    -2.9  -0.00069  +0.000   490     50
+  2.0  +0.00568    0   +12.6  +0.00568  +0.000   486     28
+  8.0  +0.00689    0   +11.3  +0.00689  +0.000   421     19
+ 30.0  +0.00143    0    +4.1  +0.00143  +0.000   389     20
+100.0  +0.00208    0    +4.4  +0.00208  +0.000   345     15
+```
+Baseline `chi=0`: z=−1.02, excesso −0.00025 → o nulo está correto.
+`chi=2.0`: **+0.0057 bits acima do nulo**, z=+12.6. O acoplamento existe.
+**Mas `tau* = 0` em todos os casos: zero estrutura de lag. Sem causalidade
+direcional.**
+
+**Por que isso é tautológico.** A força *é literalmente* `chi·∇G`. Logo a
+velocidade depende de `G` no mesmo instante **por construção**. A MI
+contemporânea mede o termo que eu mesmo escrevi, não uma propriedade emergente.
+Isso não é proto-cognição — é a definição do termo se refletindo na métrica.
+
+**Efeito colateral não previsto, e mais interessante:** `chi` **destrói**
+agregação. O maior componente cai de 55 (chi=0) para 19 (chi=8) e 15 (chi=100).
+Quimiotaxia forte dispersa os polímeros — puxa partículas para longe das
+regiões onde se agregaram.
+
+### Três erros de método que a heurística de lag expôs
+
+**Erro 1 — razão de ruído.** Primeira versão: `IAC = MI(τ*)/MI(0) − 1`. Com
+`chi=0` (sem quimiotaxia!), MI(0)=0.00063 e MI(12)=0.00129 — ambos ruído — e a
+razão dava `IAC=+1.059`, uma falsa detecção de causalidade.
+
+**Erro 2 — z-score superpotente.** Com 45 amostras × 1500 partículas = 67.500
+pontos, o desvio do nulo embaralhado é minúsculo e diferenças de 6e-4 bits
+passam de z=8. Significância estatística ≠ acoplamento relevante. Corrigido
+exigindo **excesso absoluto ≥ 0.002 bits** além do z ≥ 3.
+
+**Erro 3 — confundidor de autocorrelação.** A velocidade relaxa com γ=0.6
+(memória ~1.7 passos) e o campo varia devagar, então `|v(t)|` correlaciona com
+`G(t−τ)` para **todo** τ sem causalidade nenhuma. O nulo de embaralhamento não
+captura isso porque destrói o espectro inteiro. Solução: nulo de **deslocamento
+circular** da série temporal de `G` — preserva a autocorrelação, destrói só o
+alinhamento. É o teste de surrogates padrão em causalidade de Granger.
+
+**Regra:** ao testar se um sinal *dirige* um movimento, o nulo tem de preservar
+a autocorrelação das duas séries. Embaralhar destrói demais e aprova tudo:
+foi assim que `chi=0` chegou a z=+7.93 no lag 12.
+
+**Veredito:** o laço está fechado **mecanicamente** (a força existe e o
+acoplamento aparece na métrica), mas não há evidência de acoplamento
+*informativo* além do termo que eu escrevi. Para testar agência de verdade
+seria preciso um canal indireto — p.ex. sinal modulando afinidade química
+(efeito de segunda ordem via forças), não a velocidade diretamente.
+
+**Código:** `probe_quimiotaxia.py`.
