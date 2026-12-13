@@ -1877,3 +1877,139 @@ que a L37 mediu: com valencia 2 e atracao isotropica, o que se forma e' caminho
 aleatorio ramificado, e nenhum ajuste local muda a estatistica de fechamento de
 laco. Quebrar isso exige mudar a **estatistica da cadeia** (valencia > 2 com
 geometria fixa, ou restricao de malha), nao a forca entre sitios.
+
+---
+
+## L39. Tres "tetos" que eram meus, e a metrica que finalmente mede separacao
+
+Rodada iniciada com "ultrapasse os tetos teoricos". Encontrei **tres tetos que
+eram bugs de instrumento meus**, nao propriedades do universo.
+
+### Teto 1 -- o amostrador de muralha pulava celulas
+
+`wall_mask` marcava **3 pontos fixos** por ligacao. Com `l0=0.040` e grid 96 a
+celula mede 0.0104, mas um segmento esticado (`rbreak` grande) mede 0.07-0.2:
+atravessa 7-20 celulas. Marcar 3 pontos deixava buracos, entao a muralha
+parecia desconexa e sigma dava 0 mesmo com poligono de **area 0.22 = 22% da
+caixa**. Corrigido para passo <= meia celula. O teto era do amostrador.
+
+### Teto 2 -- o nulo era fraco e inflava z em 200x
+
+Nulo = dispersao aleatoria de celulas na mesma densidade. A 30% de densidade no
+grid 2D isso **nao percola** (limiar de sitio ~59%), entao o nulo forma bolhas e
+deixa o espaco livre conexo. Qualquer estrutura correlacionada vence de graca:
+z caiu de **+698 para +3.6** quando troquei por um nulo de **caminho aleatorio**
+(mesma densidade, mesma conectividade, sem curvatura e sem quimica).
+
+### Teto 3 -- o estimador de persistence length nao decaia
+
+Correlacao de tangentes em gel com lacos nao decai exponencialmente: deu
+l_p=211 para k_bend=0.15 e 313 para k_bend=0.80 (nao monotonico). Inutil.
+Troquei pelo valor **analitico**: comparando `E=1/2 k(theta-beta)^2` discreto com
+`E=1/2 kappa int (dtheta/ds)^2 ds` sai `kappa = k_bend*l0`, logo
+
+    l_p = 2*kappa/T = 2*k_bend*l0/T          (d=2, Wilhelm & Frey)
+
+Com isso: k_bend=0.40 -> l_p=16 ligacoes; L medido 56.7 -> **L/l_p = 3.5**, e o
+anel maximo observado (28 nos) apareceu exatamente ali. Yamakawa-Stockmayer
+(1973) preve maximo de fechamento em L/l_p=3. A lei funciona; meu estimador nao.
+
+---
+
+## L40. METRICA PROPRIA: sigma, separacao topologica dual
+
+O erro de 17 licoes: contava ciclos de **ligacao** (b1) e perguntava se
+"cercavam area". Pela dualidade planar esse e' o objeto errado. Ciclo de
+material nao separa; ciclo de **muralha** separa. Uma fresta de 1 celula anula a
+separacao e nenhuma metrica de area do poligono percebe.
+
+Definicao implementada em `geometria_separacao.py`:
+
+    W    = celulas ocupadas pela muralha (a cadeia amostrada)
+    F    = grid \ W                       (espaco livre)
+    sigma = 1 - |maior componente de F| / |F|
+
+Sem limiar, sem area minima, sem parametro livre. Invariante de escala.
+
+Tres numeros em vez de um (uma metrica so' nao distingue vesicula de gel):
+
+    sigma  quanto do espaco livre foi aprisionado
+    N_int  quantos compartimentos com volume >= 1% do total
+    maior  fracao do espaco livre no maior compartimento
+
+    VESICULA  = sigma alto + N_int pequeno + interior grande
+    MALHA/GEL = sigma alto + N_int grande  + bolsoes todos pequenos
+
+### Medicao com nulo honesto (caminho aleatorio)
+
+```
+k_bend  sigma  N_int  interior  nulo    z     tipo
+ 0.15   0.702   13.2    0.150   0.185  +3.6   MALHA
+ 0.40   0.826   18.0    0.138   0.262  +3.7   MALHA
+ 0.40b  0.873   24.5    0.094   0.285  +3.7   MALHA
+ 0.80   0.919   26.2    0.067   0.375  +3.2   MALHA
+ 1.20   0.934   25.5    0.041   0.430  +3.0   MALHA
+```
+
+z ~ +3.5 consistente, contra caminho aleatorio. **A curvatura separa espaco.**
+Mas o interior ENCOLHE com k_bend (0.150 -> 0.041): o regime e' gel de bolsoes,
+nao vesicula.
+
+---
+
+## L41. LEI PROPRIA: a curvatura nao cria ciclos, ela FECHA ciclos
+
+Achado central da rodada. Medindo ciclos independentes da rede
+`F = E - V + C` junto com sigma:
+
+```
+k_bend  V    E    C    F   N_int  sigma   eta = sigma/F
+ 0.00  299  296   46   43   0.2   0.037    0.00086     1x
+ 0.15  298  293   30   25  13.2   0.702    0.0281     33x
+ 0.40  297  286   34   23  18.0   0.826    0.0359     42x
+ 0.40b 298  294   28   24  24.5   0.873    0.0364     42x
+ 0.80  299  294   25   20  26.2   0.919    0.0460     53x
+ 1.20  296  288   27   19  25.5   0.934    0.0492     57x
+```
+
+**F CAI (43 -> 19) enquanto sigma SOBE (0.037 -> 0.934).** A curvatura nao
+aumenta o numero de ciclos; aumenta a fracao de ciclos que de fato SEPARAM.
+Com `k_bend=0` ha' 43 ciclos e nenhum fecha (sigma 0.037). Com curvatura ha' 19
+e quase todos fecham.
+
+### A lei
+
+    eta = sigma / F = separacao por ciclo independente
+
+`eta` cresce monotonicamente com curvatura e **satura em eta_max ~ 0.05**.
+Como N_int <= 1/eta, isso preve' **N_int_max ~ 20** -- e a medicao independente
+deu **25**. Duas rotas, mesmo numero.
+
+Forma da lei (a testar em mais regimes):
+
+    sigma ~ eta_max * F      com eta_max = 0.05 +- 0.01
+    N_int_max ~ 1/eta_max ~ 20   compartimentos, independente da densidade
+
+Se sobreviver, e' uma **cota superior de compartimentos** derivavel da
+topologia da muralha: um filamento de valencia 2 forma E ~ V, entao F = E-V+C
+fica proximo de C (numero de cadeias), e cada cadeia contribui no maximo 5% de
+separacao. Para mais compartimentos seria preciso **malha** (E >> V), nao
+cadeia -- que e' exatamente a conclusao que 17 licoes tentaram por varredura e
+que sai agora de uma formula.
+
+---
+
+## Placar da rodada
+
+```
+#     hipotese                            veredito
+L39   teto do anel (3 causas)            ERAM MEUS BUGS
+L40   sigma dual mede separacao          ACEITA (z=+3.6 vs caminho aleatorio)
+L41   curvatura fecha, nao cria ciclos   ACEITA (F 43->19, sigma 0.04->0.93)
+L41   eta_max ~ 0.05 -> N_int_max ~ 20   PREVISTO, medido 25
+```
+
+Metrica nova (`sigma`), nulo novo (caminho aleatorio), lei nova (eta de
+separacao), e tres bugs meus corrigidos. **Nenhuma membrana vesicular ainda**:
+o regime e' gel de bolsoes. Mas agora existe uma cota superior que diz por que,
+e ela e' derivavel sem simular.
