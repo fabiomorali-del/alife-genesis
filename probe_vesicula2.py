@@ -126,7 +126,7 @@ def main():
           f"{'L/lp':>6s} {'sig':>7s} {'Nint':>5s} {'iota':>6s} {'frac':>6s}")
     for n_lip, kb in ((28, 0.23), (40, 0.23), (40, 0.00),
                       (60, 0.35), (60, 0.00), (100, 0.58)):
-        Cs, Ls, Ss, Ns, Is, Fs = [], [], [], [], [], []
+        Cs, Ls, Ss, Ns, Is, Fs, Gs = [], [], [], [], [], [], []
         lp_links = 2.0 * kb / T if kb > 0 else float("inf")
         for s in range(a.seeds):
             d = run(9500 + s, kb, n_lip, a.steps, a.grid, l0=l0)
@@ -138,12 +138,13 @@ def main():
             Ns.append(d["nint"])
             Is.append(d["iota"])
             Fs.append(d["frac"])
+            Gs.append(d["lig"])
             sys.stdout.flush()
         if not Cs:
             print(f"{n_lip:6d} {kb:7.2f}  (sem dados)")
             continue
         ratio = np.mean(Ls) / lp_links if np.isfinite(lp_links) else float("inf")
-        print(f"{n_lip:6d} {kb:7.2f} {int(np.mean([d for d in [0]])):4d}"
+        print(f"{n_lip:6d} {kb:7.2f} {np.mean(Gs):4.0f}"
               f" {np.mean(Cs):4.1f} {np.mean(Ls):4.0f} {ratio:6.2f} "
               f"{np.mean(Ss):7.4f} {np.mean(Ns):5.1f} {np.mean(Is):6.3f} "
               f"{np.mean(Fs):6.3f}")

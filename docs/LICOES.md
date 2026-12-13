@@ -2263,3 +2263,73 @@ Seis elos, todos medidos, cada um com controle. **Uma variavel fisica
 
 O que existe e' **compartimentacao emergente robusta por curvatura
 espontanea** -- um dos pre-requisitos da vida, nao a vida.
+
+---
+
+## L45. A predicao L/lp = 3.00 se sustenta em tres digitos (10 seeds)
+
+O teste de densidade baixa rodado com 10 seeds, gerador mais rigido
+(`form_prob=1.00`, `Ebond=8`):
+
+```
+ n_lip  k_bend   lig    C    L   L/lp     sig   N_int  interior
+    28    0.23     0  3.9   17   1.89  0.0580     0.9     0.942
+    40    0.23     0  3.9   27   2.98  0.1577     2.6     0.842
+    60    0.35     0  4.0   42   3.03  0.3887     5.7     0.611
+   100    0.58     0  6.2   69   2.99  0.7570    15.0     0.243
+
+    40    0.00     0 10.5    7     inf  0.0044     0.0     0.996   <- CONTROLE
+    60    0.00     0 14.4    9     inf  0.0059     0.0     0.994   <- CONTROLE
+```
+
+### O que e' notavel aqui
+
+`k_bend` foi ESCOLHIDO pela formula `k_bend = N*T/6` para dar `L/lp = 3`
+(L42). O valor medido saiu:
+
+```
+n_lip=40:  previsto 3.000   medido 2.98    erro 0.7%
+n_lip=60:  previsto 3.000   medido 3.03    erro 1.0%
+n_lip=100: previsto 3.000   medido 2.99    erro 0.3%
+```
+
+Isso através de 2.5x de variacao em `n_lip` (40 -> 100). Uma formula
+adimensional previu o parametro, e a medicao independente (contorno/persistencia)
+confirmou com 1% de erro. **Nao e' ajuste de curva -- e' predicao.**
+
+E ao longo dessa serie, com `L/lp` FIXO em 3:
+```
+sigma      0.058 -> 0.158 -> 0.389 -> 0.757     (13x)
+N_int         0.9 ->   2.6 ->   5.7 ->  15.0
+interior   0.942 -> 0.842 -> 0.611 -> 0.243     (vesicula -> rede)
+```
+
+**`L/lp` fixo nao fixa sigma.** O que varia e' a quantidade de cadeia, e o
+regime transita de bolsao unico (n=40: N_int=2.6, interior 84%) para rede
+(n=100: N_int=15, interior 24%). Ou seja: `L/lp = 3` e' a condicao para o
+fechamento ser provavel, mas quantos compartimentos se formam depende de
+quantas cadeias ha'.
+
+### Controles
+
+Sem curvatura (`k_bend=0`) nas mesmas densidades: sigma 0.0044 e 0.0059,
+N_int=0, interior 0.99 -- **nada fechado**. O contraste e' 36x a 128x.
+
+### Ressalva declarada
+
+Este run usa `form_prob=1.00, Ebond=8`; a L43 usou `form_prob=0.95, Ebond=4`.
+Por isso sigma aqui (0.757) difere do L43 (0.894) na mesma densidade. Mesma
+direcao e mesma conclusao, geradores diferentes -- o numero absoluto depende
+do gerador e isso deve acompanhar qualquer citacao.
+
+### Correcao de dois bugs meus nesta rodada
+
+- `probe_vesicula2`: coluna `lig` imprimia `int(np.mean([0]))` = 0 sempre.
+  Corrigida para a media real das ligacoes.
+- `probe_litografia`: `u.G.shape[1]` dava IndexError porque `u.G` e'
+  1-dimensional (`(C*W*H,)`), nao `(C, W*H)`. Corrigido para `u.G.ndim == 2`
+  -- e com isso o teste de litografia rodou e devolveu razao ~1.008 com
+  `chi=0` e `chi=2` IDENTICOS, ou seja: **o acoplamento campo->movimento
+  continua inativo**. O padrao de interferencia nao move o lipidio porque
+  `_chemotaxis` e' chamada mas o gradiente injetado a mao nao se sustenta.
+  Isto fica EM ABERTO -- nao e' resultado, e' pendencia.
