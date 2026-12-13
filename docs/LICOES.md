@@ -145,3 +145,51 @@ seria preciso um canal indireto — p.ex. sinal modulando afinidade química
 (efeito de segunda ordem via forças), não a velocidade diretamente.
 
 **Código:** `probe_quimiotaxia.py`.
+
+---
+
+## L15. Z-score não é suficiente: falta excesso absoluto e controle de confundidor
+
+O HUD rodando o código **antigo** reportou `MI 0.054325 z=15.784 sig=True` e
+promoveu o universo a "BORDA DO CAOS (emergência detectada)". Era falso. Duas
+falhas independentes no portão de significância:
+
+**Falha 1 — significância sem tamanho de efeito.** Com 1500 partículas e 64
+caixas, o desvio do nulo é minúsculo; +0.004 bits passa de z=15 e não significa
+nada. Corrigido: acoplamento exige `z ≥ 3` **E** `MI ≥ 0.010 bits`.
+
+Medido após o gate (`probe_calibra`, 5 regimes): `MI = 0.0000` em todos, e o
+fitness caiu de 0.544→0.500 (química forte) e 0.541→0.469 (membrana) porque a
+MI espúria deixou de inflar `s_mi`. A calibração continuou **5/5 correta**.
+
+**Falha 2 — confundidor de densidade.** O sinal é emitido pelos **sensores**, e
+sensores se aglomeram onde há mais partículas. Densidade alta produz sinal alto
+e velocidade baixa ao mesmo tempo, sem que o sinal dirija nada. Corrigido com
+`mutual_info_conditional(sinal, velocidade | densidade)`: estratifica por
+densidade local (contagem em vizinhança (2r+1)² via soma cumulativa) e agrega
+ponderado. `local_density` validada contra força bruta com condição periódica:
+max|erro| = **0**.
+
+**Terceira armadilha, dentro do próprio condicional:** a MI condicional tem
+viés **próprio** e maior que o da MI bruta com o mesmo número de bins. Com
+`chi=0` (sem quimiotaxia) ela dava **0.01645 bits crus** — puro viés. O nulo tem
+de ser calculado **dentro de cada estrato**. Após isso, `chi=0` dá exatamente
+0.00000, que é o teste de honestidade do estimador.
+
+**Resultado com os dois controles (seed 3, 1200 passos):**
+```
+  chi  MI_bruta   MI_cond   z     sig   maior
+  0.0   0.00000   0.00000   -0.3  False    28
+  2.0   0.00636   0.00452   +2.0  False    24
+  8.0   0.00328   0.01219   +1.4  False    23
+ 30.0   0.03169   0.02627  +10.1  True     14
+100.0   0.00594   0.00225   +2.5  False    11
+```
+A densidade **não** explica o acoplamento: em `chi=30` ele sobrevive ao
+condicionamento com 0.026 bits. Mas continua tautológico (L14) e o único `chi`
+que passa o gate é justamente o que mais **destrói** agregação (maior 28→14).
+
+**Regra:** todo estimador novo precisa do seu próprio nulo. Um nulo emprestado
+de outro estimador com outro número de bins é viés disfarçado de medida.
+
+**Código:** `genesis_v1.py` — `mutual_info_conditional`, `local_density`.

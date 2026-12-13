@@ -938,6 +938,86 @@ class TelemetryEngine:
         z = (obs - mu) / sd if sd > 1e-12 else 0.0
         return max(0.0, obs - mu), mu, float(z)
 
+    @classmethod
+    def mutual_info_conditional(cls, sig: np.ndarray, speed: np.ndarray,
+                                cond: np.ndarray, bins_cond: int = 4,
+                                bins: int = 6, shuffles: int = 8,
+                                rng: np.random.Generator | None = None
+                                ) -> tuple[float, float]:
+        """I(sinal ; velocidade | densidade), COM NULO PROPRIO.
+
+        Por que isto e' necessario: o sinal e' emitido pelos SENSORES, e
+        sensores se aglomeram onde ha mais particulas. Logo densidade alta
+        produz sinal alto E velocidade baixa ao mesmo tempo, sem que o sinal
+        dirija nada. MI incondicional nesse caso mede geometria de mistura,
+        nao comunicacao.
+
+        Aqui a amostra e' estratificada por densidade local: dentro de cada
+        estrato de densidade mede-se I(sinal; velocidade) e agrega-se
+        ponderado pela massa do estrato. Confundidor de densidade varia
+        pouco DENTRO de um estrato, entao nao pode inflar o resultado.
+
+        Se I(G;v|densidade) ~ 0 enquanto I(G;v) > 0, o achado era confundidor.
+
+        IMPORTANTE: o condicional tem vies PROPRIO, e maior que o da MI bruta
+        com o mesmo numero de bins. Medido: com chi=0 (sem quimiotaxia) a MI
+        condicional crua dava 0.01645 bits -- puro vies de amostragem, nao
+        acoplamento. Por isso o nulo e' calculado DENTRO de cada estrato de
+        densidade, com embaralhamento que preserva o estrato. Devolve
+        (mi_cond_corrigida, nulo_cond) para que o reporte seja comparavel.
+        """
+        r = rng if rng is not None else np.random.default_rng(4242)
+        if not (sig.size == speed.size == cond.size) or sig.size < 50:
+            return 0.0, 0.0
+        lo, hi = float(cond.min()), float(cond.max())
+        if hi - lo < 1e-12:
+            return cls.mutual_info(sig, speed, bins), 0.0
+        edges = np.linspace(lo, hi * (1 + 1e-9) + 1e-12, bins_cond + 1)
+        n = sig.size
+        obs = 0.0
+        null = 0.0
+        for k in range(bins_cond):
+            m = (cond >= edges[k]) & (cond < edges[k + 1])
+            cnt = int(m.sum())
+            if cnt < 60:            # estrato pequeno demais: MI vira ruido
+                continue
+            w = cnt / n
+            sg = sig[m]
+            sp = speed[m]
+            obs += w * cls.mutual_info(sg, sp, bins)
+            acc = 0.0
+            s = sg.copy()
+            for _ in range(shuffles):
+                r.shuffle(s)
+                acc += cls.mutual_info(s, sp, bins)
+            null += w * (acc / shuffles)
+        return max(0.0, float(obs - null)), float(null)
+
+    @staticmethod
+    def local_density(x: np.ndarray, L: float, W: int, H: int,
+                      radius: int = 2) -> np.ndarray:
+        """Contagem de particulas numa vizinhanca (2r+1)^2 da celula de cada uma.
+
+        Nao existe canal de densidade no campo G (C=2: 0=sinal, 1=nutriente),
+        entao a densidade e' derivada da propria posicao. Serve como variavel
+        de condicionamento para desconfundir MI por aglomeracao.
+        """
+        inv = W / L
+        ix = np.clip((x[:, 0] * inv).astype(np.int64), 0, W - 1)
+        iy = np.clip((x[:, 1] * inv).astype(np.int64), 0, H - 1)
+        g = np.bincount(iy * W + ix, minlength=W * H).reshape(H, W).astype(np.float64)
+        # caixa (2r+1)^2 por soma cumulativa (sem dependencia de scipy)
+        pad = np.pad(g, radius + 1, mode="wrap")
+        cs = pad.cumsum(0).cumsum(1)
+        k = 2 * radius + 1
+        # integral image: soma da janela k x k
+        out = np.empty((H, W))
+        for yi in range(H):
+            y0, y1 = yi, yi + k
+            out[yi] = (cs[y1 + 1 - 1, k:k + W] - cs[y0, k:k + W]
+                       - cs[y1 + 1 - 1, 0:W] + cs[y0, 0:W])
+        return out[iy, ix]
+
     # -- relatorio ------------------------------------------------------------
     def measure(self, u: Universe) -> dict:
         c = u.cfg
@@ -951,8 +1031,18 @@ class TelemetryEngine:
         speed = np.sqrt(np.sum(u.v * u.v, axis=1))
         mi, mi_null, mi_z = self.mutual_info_significance(sig, speed, bins=8,
                                                           shuffles=30)
-        # acoplamento so conta se for estatisticamente distinguivel do nulo
-        mi = mi if mi_z >= 3.0 else 0.0
+        # Densidade local: confundidor. Sensores emitem o sinal e se aglomeram
+        # onde ha mais particulas, entao densidade alta produz sinal alto E
+        # velocidade baixa SEM que o sinal dirija nada.
+        dens = self.local_density(u.x, c.L, c.W, c.H, radius=2)
+        mi_cond, mi_cond_null = self.mutual_info_conditional(
+            sig, speed, dens, bins_cond=4, bins=6, shuffles=8)
+        # EXCESSO ABSOLUTO: significancia estatistica nao basta. Com 1500
+        # pontos, +0.004 bits passa z=15 e nao significa nada. Acoplamento
+        # so conta se for grande E significativo.
+        MIN_MI_BITS = 0.010
+        mi_ok = (mi_z >= 3.0) and (mi >= MIN_MI_BITS)
+        mi_reported = mi if mi_ok else 0.0
         ke = u.kinetic_energy()
         # fluxo de potencia nao-reciproca / dissipacao viscosa (adimensional)
         ne = u.power_window / (u.diss_window + 1e-12)
@@ -968,11 +1058,11 @@ class TelemetryEngine:
         s_lz = math.exp(-((lz - 0.80) / 0.20) ** 2)
         s_poly = min(1.0, mean_comp / 8.0) * min(1.0, bond_frac / 0.08)
         # MI corrigida: acima de ~0.005 bits ja e' acoplamento real
-        s_mi = min(1.0, mi / 0.01)
+        s_mi = min(1.0, mi_reported / 0.01)
         s_act = min(1.0, ne / 0.50)
         phi = 0.18 * s_struct + 0.18 * s_lz + 0.28 * s_poly + 0.24 * s_mi + 0.12 * s_act
 
-        diag, note = self._diagnose(u, bond_frac, largest, lz, h_norm, mi,
+        diag, note = self._diagnose(u, bond_frac, largest, lz, h_norm, mi_reported,
                                    mean_comp, cv)
 
         rep = {
@@ -987,10 +1077,13 @@ class TelemetryEngine:
             "lz_ratio": round(lz, 5),
             "kinetic_energy": round(ke, 6), "mean_speed": round(u.mean_speed(), 5),
             "polar_order": round(u.polar_order(), 5),
-            "noneq_ratio": round(ne, 5), "mutual_info_bits": round(mi, 6),
+            "noneq_ratio": round(ne, 5), "mutual_info_bits": round(mi_reported, 6),
+            "mutual_info_raw_bits": round(mi, 6),
+            "mutual_info_conditional_bits": round(mi_cond, 6),
+            "mutual_info_conditional_null_bits": round(mi_cond_null, 6),
             "mutual_info_null_bits": round(mi_null, 6),
             "mutual_info_z": round(mi_z, 3),
-            "mutual_info_significant": bool(mi_z >= 3.0),
+            "mutual_info_significant": bool(mi_ok),
             "mean_internal_energy": round(float(np.mean(u.e)), 5),
             "field_signal_mean": round(float(np.mean(u.G[0::c.C])), 6),
             "field_nutrient_mean": round(float(np.mean(u.G[1::c.C])), 6),
