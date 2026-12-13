@@ -1015,3 +1015,83 @@ gera interior diferente**. Para separar dentro de fora a membrana precisa
 **selecionar transporte**, e no motor nada impede uma particula de atravessar
 uma ligacao: ligacoes sao atratores, nao paredes. Sem barreira de
 permeabilidade (custo de cruzar a cadeia), todo anel e' decorativo.
+
+---
+
+## L28. Barreira de permeabilidade: anel cresce, compartimento NAO aparece
+
+A L27 prescreveu uma barreira de permeabilidade: ligação é atrator, não parede.
+Implementado como `_wall_forces` — volume excluído do **segmento** de ligação
+(o bastão ocupa área em 2D e exclui partículas dela), repulsão suave do ponto
+mais próximo do segmento, com grid espacial para não custar O(ligações·N).
+
+Física, não regra: não há nada dizendo o que a partícula deve fazer, só "não
+ocupe este lugar". É o mesmo volume excluído que já existe entre partículas.
+
+### O resultado
+
+`l0=0.045`, `k_bend=0.15`, β=120°, 1200 passos, 150 nulos de posição:
+
+```
+ k_wall  r_wall   lig  nos     area  dentro     TVD    nulo      sd       z
+   0.00   0.020   598    8  0.01368      21  0.1787  0.1478  0.0770   +0.40
+   1.00   0.020   606   10  0.00857      18  0.2564  0.1556  0.0765   +1.32
+   4.00   0.020   593   14  0.02004      32  0.1584  0.0993  0.0479   +1.23
+   1.00   0.035   598   15  0.01524      29  0.1955  0.1349  0.0647   +0.94
+   4.00   0.035   608   23  0.03912      55  0.1283  0.0852  0.0430   +1.00
+  10.00   0.035   604   12  0.00993      14  0.1615  0.1668  0.0945   -0.06
+```
+
+**Nenhum |z| ≥ 3.** O melhor caso (`k_wall=4`, `r_wall=0.035`) tem 55 partículas
+dentro e área 3.9% — o maior corpo cercado de todo o projeto — e ainda assim
+z=+1.00.
+
+### Por que reprovou, e isso é informativo
+
+Olhe a coluna `nulo`: 0.085 a 0.167. **Uma forma vazia do mesmo tamanho, jogada
+ao acaso, já produz TVD dessa magnitude.** O campo é tão heterogêneo na escala
+do anel que qualquer janela amostra uma composição diferente, com ou sem anel.
+
+O desvio do nulo (0.043–0.095) é **maior que qualquer efeito medido**. É a
+mesma estrutura da L21: efeito < variância interna, então não há efeito.
+
+### Como isso muda o problema
+
+O bloqueio não é mais "o anel não é parede". Com `k_wall=4` ele **é** parede —
+55 partículas ficam cercadas. O bloqueio é mais fundo:
+
+> **Um compartimento só existe se o interior tiver uma química diferente.**
+> Neste motor, o interior tem a mesma composição que a vizinhança porque
+> **nada dentro consome ou produz de forma diferente do lado de fora.**
+
+Membrana em biologia não separa porque é parede — separa porque o **interior
+é um reator**: concentra catalisador, consome nutriente, mantém gradiente. Uma
+parede em volta de um meio homogêneo é uma parede em volta de nada.
+
+### A próxima pergunta, que é diferente de todas as anteriores
+
+Não é geometria, não é rigidez, não é permeabilidade. É **acoplamento
+reativo-espacial**: alguma espécie precisa consumir um recurso que atravessa a
+membrana e produzir algo que não atravessa, de modo que o interior se
+distinga por **atividade**, não por posição.
+
+Predição falsificável: **se o interior de um anel não mostrar depleção do
+substrato consumido nem acúmulo do produto, não é compartimento** — e TVD de
+composição nunca vai passar do nulo, não importa quanta parede se adicione.
+
+### Placar de refutações no bloqueio "membrana"
+
+| # | hipótese | veredito | medida |
+|---|---|---|---|
+| L22 | valência direcional fecha anel | REFUTADO | iso 126 nós > dir 65 |
+| L23 | vida da ligação controla ciclos | ACEITO | Spearman +1.000 |
+| L24 | ciclos cercam área | REFUTADO | 0 de 38 acima de 5% |
+| L25 | densidade/repulsão aumentam área | REFUTADO | teto 0.7%, Rg não converte |
+| L26 | anéis são novelos (eficiência) | ACEITO | mediana 0.164 |
+| L27 | curvatura endireita o anel | ACEITO (18×) mas insuficiente | área só 2.19% |
+| L27 | anel separa composição | REFUTADO | z=+1.35 |
+| L28 | permeabilidade cria interior | REFUTADO | z=+1.00, nulo 0.085–0.167 |
+
+Oito hipóteses, três aceitas e cinco refutadas, e **nenhuma membrana**. O que
+aprendi a não fazer: aumentar a força de uma peça que não é o gargalo. O gargalo
+agora é o **reator**, não a cerca.

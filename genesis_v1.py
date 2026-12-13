@@ -146,6 +146,11 @@ class CosmologyConfig:
         self.k_bend = 0.0
         self.bond_angle = math.pi
         self.bend_cap = math.radians(90.0)
+        # VOLUME EXCLUIDO DO SEGMENTO: barreira de permeabilidade (L27).
+        # k_wall = 0 desliga (ligacao e' so' atrator, atrai mas nao barra).
+        # r_wall < distancia tipica entre particulas para nao travar o fluido.
+        self.k_wall = 0.0
+        self.r_wall = 0.020
         self.seed = 1
 
         for k, v in over.items():
@@ -171,7 +176,7 @@ class CosmologyConfig:
                 "cons_rate", "rbind", "rbreak", "form_prob", "bond_energy_cost",
                 "W", "H", "C", "D", "decay", "emit_rate", "phi_kappa",
                 "f_active", "chi", "ica_window", "k_bend", "bond_angle",
-                "bend_cap", "seed")
+                "bend_cap", "k_wall", "r_wall", "seed")
 
     def to_dict(self) -> dict:
         d = {n: getattr(self, n) for n in self._SCALARS}
@@ -361,6 +366,105 @@ def _bond_dynamics(x, L, sp, bi, bj, act, ages, n_bonds, l0, kbond, Ebond,
         F[i, 1] += f * dy
         F[j, 0] -= f * dx
         F[j, 1] -= f * dy
+
+
+@njit(cache=True, fastmath=True)
+def _wall_forces(x, L, bi, bj, act, n_bonds, F, k_wall, r_wall):
+    """Volume excluido do SEGMENTO de ligacao -- a barreira de permeabilidade.
+
+    POR QUE ISSO E' FISICA E NAO REGRA DE COMPORTAMENTO:
+    uma ligacao e' um bastao (segmento entre duas particulas). Em 2D um bastao
+    ocupa area e exclui outras particulas dela. E' o mesmo volume excluido que
+    ja existe entre particulas (repulsao de core), aplicado ao segmento. Nao ha'
+    nada aqui dizendo o que a particula deve fazer -- so' "nao ocupe este lugar".
+
+    POR QUE E' O QUE FALTA (L27):
+    ligacao no motor e' ATRATOR (mola) e nao PAREDE: nada impede uma particula
+    de atravessar a cadeia. Medido: anel de 36 nos com TVD z=+1.35, ou seja,
+    interior identico a uma forma vazia. Sem custo de cruzar, todo anel e'
+    decorativo. r_wall cria esse custo.
+
+    Forca: repulsao suave do ponto mais proximo do segmento, so' se a
+    distancia perpendicular < r_wall. Sem custo quando longe (O(1) por par).
+    """
+    if k_wall == 0.0:
+        return
+    n = x.shape[0]
+    half = 0.5 * L
+    r2 = r_wall * r_wall
+    # GRID ESPACIAL: sem isto o custo e' O(ligacoes * N) ~ 900k pares/passo.
+    # Lista de celulas + contagem para bucketizar as particulas uma vez.
+    ng = int(L / r_wall) + 2
+    if ng < 3:
+        ng = 3
+    cell = np.floor(x[:, 0] / L * ng).astype(np.int64) % ng
+    celly = np.floor(x[:, 1] / L * ng).astype(np.int64) % ng
+    head = np.full(ng * ng, -1, dtype=np.int64)
+    nxt = np.full(n, -1, dtype=np.int64)
+    for m in range(n):
+        c = celly[m] * ng + cell[m]
+        nxt[m] = head[c]
+        head[c] = m
+    for k in range(n_bonds):
+        if not act[k]:
+            continue
+        i = bi[k]
+        j = bj[k]
+        ax = x[i, 0]
+        ay = x[i, 1]
+        bx = x[j, 0] - ax
+        by = x[j, 1] - ay
+        if bx > half:
+            bx -= L
+        elif bx < -half:
+            bx += L
+        if by > half:
+            by -= L
+        elif by < -half:
+            by += L
+        bb = bx * bx + by * by
+        if bb < 1e-12:
+            continue
+        # caixa envolvente do segmento, em celulas
+        x0 = min(0.0, bx) - r_wall
+        x1 = max(0.0, bx) + r_wall
+        y0 = min(0.0, by) - r_wall
+        y1 = max(0.0, by) + r_wall
+        cx0 = int(math.floor((ax + x0) / L * ng))
+        cx1 = int(math.floor((ax + x1) / L * ng))
+        cy0 = int(math.floor((ay + y0) / L * ng))
+        cy1 = int(math.floor((ay + y1) / L * ng))
+        for cy in range(cy0, cy1 + 1):
+            yc = cy % ng
+            for cx in range(cx0, cx1 + 1):
+                xc = cx % ng
+                m = head[yc * ng + xc]
+                while m >= 0:
+                    if m != i and m != j:
+                        px = x[m, 0] - ax
+                        py = x[m, 1] - ay
+                        if px > half:
+                            px -= L
+                        elif px < -half:
+                            px += L
+                        if py > half:
+                            py -= L
+                        elif py < -half:
+                            py += L
+                        t = (px * bx + py * by) / bb
+                        if t < 0.0:
+                            t = 0.0
+                        elif t > 1.0:
+                            t = 1.0
+                        dx = px - t * bx
+                        dy = py - t * by
+                        d2 = dx * dx + dy * dy
+                        if d2 < r2 and d2 > 1e-12:
+                            d = math.sqrt(d2)
+                            f = k_wall * (r_wall - d) / r_wall / d
+                            F[m, 0] += f * dx
+                            F[m, 1] += f * dy
+                    m = nxt[m]
 
 
 @njit(cache=True, fastmath=True)
@@ -839,6 +943,9 @@ class Universe:
         if c.k_bend != 0.0:
             _bend_forces(self.x, c.L, self.bi, self.bj, self.act, self.n_bonds,
                          self.F, c.k_bend, c.bond_angle, c.bend_cap)
+        if c.k_wall != 0.0:
+            _wall_forces(self.x, c.L, self.bi, self.bj, self.act, self.n_bonds,
+                         self.F, c.k_wall, c.r_wall)
         if self.n_bonds > cap_threshold(self.cap):
             self._compact_bonds()
         # quimiotaxia: precisa do gradiente ANTES de integrar
