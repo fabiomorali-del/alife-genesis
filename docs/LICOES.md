@@ -1267,3 +1267,81 @@ Não é mais `k_bar`. É **variância**: 3+ seeds por braço, e reportar o efeit
 contra o desvio ENTRE seeds, não só contra o nulo de posição. Com desvio
 dentro da condição de ~0.3, é preciso efeito > 0.9 para separar — o que exige
 ou mais partículas, ou mais passos, ou parede mais seletiva (razão >> 1.5).
+
+---
+
+## L31. O bloqueio real é PODER, e ele tem causa física
+
+A L30 mandou medir variância entre seeds. Feito, 6 seeds por braço:
+
+```
+                        media      sd      se     n
+sem reator (k_bar=.99) +0.0358  0.2964  0.1210   6
+com reator (k_bar=.99) -0.3508  0.5235  0.2137   6
+
+diferenca = -0.3866   se_combinado = 0.2460   t = -1.57   p ~ 0.15
+```
+
+Direção consistente (5 de 6 seeds mais vazias com reator), magnitude grande,
+**mas p=0.15**. Não é descoberta.
+
+### Por que mais seeds não é a resposta certa
+
+O erro de uma média cai com `1/sqrt(n)`, então para levar se de 0.246 para
+0.08 seriam ~19 seeds por braço (114 corridas). Funcionaria. Mas a causa da
+variância é **física, não amostral**:
+
+```
+com reator: anel de 5 a 13 nos, interior com poucas celulas
+sem reator: anel de 18 a 79 nos
+```
+
+Um anel de 5 nós cerca algumas células. O contraste é a média de **poucas
+células** — ruído enorme por construção. A variância está no objeto, não no
+estimador.
+
+### A conta de poder que muda a estratégia
+
+Dado sd=0.52 (braço com reator), para detectar efeito de 0.39 com 80% de
+poder e alpha=0.05 bilateral:
+
+```
+n por braco = 16 * (sd/efeito)^2 = 16 * (0.52/0.39)^2 ~ 28 seeds
+```
+
+28 seeds x 2 braços x 900 passos — viável, mas é 5x o custo atual para um
+resultado que ainda seria "p=0.05, efeito 0.39". Marginal.
+
+### O caminho que ataca a variância em vez do p-valor
+
+A variância vem do **tamanho do anel**. Um anel de 5 nós é uma medida ruim.
+Então: **selecionar o corpo pelo tamanho** — rodar muitas seeds baratas, e
+medir só naquelas onde o anel tem ≥15 nós. Isso não é p-hacking porque o
+critério é **cegueira ao resultado**: escolhe-se pelo tamanho do anel (variável
+independente), nunca pelo contraste (variável resposta).
+
+Isso é a técnica que quebra este teto: **não aumentar o n, aumentar a qualidade
+de cada medida**, com seleção cega por uma variável que não é a resposta.
+
+### Regra que fica
+
+**Toda comparação de duas condições reporta (media, sd, n, p) — e o sd é o
+número mais importante dos quatro.** Sem sd, um efeito de 0.39 parece achado;
+com sd=0.52, parece ruído. A L21 já dizia isso do ICA; a L31 mostra que vale
+igual para mecanismos físicos reais.
+
+### Onde o projeto está, honestamente
+
+Nenhuma membrana. Mas a cadeia causal está mapeada com medida em cada elo:
+
+```
+vida da ligacao -> aneis fecham        (L23, Spearman +1.000)
+k_bend          -> aneis tensos        (L27, eficiencia 0.164 -> 2.976)
+parede          -> concentrada 1.54x   (L30, corrigido de bug)
+k_bar + reator  -> interior esvazia    (L30, direcao certa, p=0.15)
+tamanho do anel ->     ??              (L31, proximo)
+```
+
+O elo nao medido é o ultimo: se aneis maiores dao medidas estaveis, o
+mecanismo que já funciona passa a ser demonstrável. Se não derem, o problema
+é que o motor não produz aneis grandes, e aí a L26 (eficiencia) volta.
