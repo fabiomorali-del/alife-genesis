@@ -2333,3 +2333,68 @@ do gerador e isso deve acompanhar qualquer citacao.
   continua inativo**. O padrao de interferencia nao move o lipidio porque
   `_chemotaxis` e' chamada mas o gradiente injetado a mao nao se sustenta.
   Isto fica EM ABERTO -- nao e' resultado, e' pendencia.
+
+---
+
+## L46. O ACOPLAMENTO CAMPO -> MOVIMENTO FUNCIONA. 30 licoes de "MI=0" eram bug de instrumento
+
+### O resultado
+
+Campo senoidal `G(x) = A(1+cos(2.pi.x/L))`, lipidio livre (nada liga),
+1500 passos, 4 seeds. Metrica: amplitude do 1o harmonico da distribuicao
+de posicoes em x (0 = uniforme, 1 = toda a populacao num ponto).
+
+```
+  chi     h0       h1      amp     sd     t vs chi=0
+  0.00  0.0461  0.0756  +0.0295  0.0480      0.0
+  2.00  0.0456  0.9929  +0.9474  0.0284    +32.9   MOVE
+ 10.00  0.0461  0.9933  +0.9472  0.0307    +32.2   MOVE
+ 40.00  0.0720  0.9937  +0.9216  0.0262    +32.6   MOVE
+```
+
+`h1 = 0.993` significa que a populacao colapsou nos maximos do campo. E
+`chi=2` ja' satura: a forca quimiotaxica so' precisa vencer o batimento
+termico uma vez; depois o gradiente local faz o resto.
+
+**Isto reabre o acoplamento sinal->movimento, que estava registrado como
+morto ha' ~30 licoes.**
+
+### Causa raiz 1: indexacao do campo
+
+`u.G` e' LINEAR (`W*H*C`), nao `(C, W*H)`.
+
+```
+u.G[1]                              = SEGUNDA CELULA DO CANAL 0
+u.G[(iy*W+ix)*C + 1]                = canal 1 da celula (iy,ix)   <- o certo
+```
+
+Meu probe antigo escrevia em `u.G[1]` achando que era "canal 1". Escrevia
+uma celula isolada do canal do sinal e o gradiente lido por `_field_gradient`
+(que le' o canal 0) continuava nulo. **O mecanismo estava fiado corretamente
+em `step` (linhas 1191-1194); o instrumento injetava no lugar errado.**
+
+### Causa raiz 2: o degrau so' tem gradiente na fronteira
+
+Mesmo com a indexacao certa, um degrau tem gradiente **so' na fronteira**.
+Com 400 lipidios espalhados, a maioria esta' no interior (grad = 0) e a media
+de `F_quimio` era ruido de fronteira -- chegou a **inverter de sinal** entre
+densidades (+0.055 com n=50, -0.068 com n=400).
+
+Campo senoidal resolve: gradiente bem definido em TODO ponto, periodico,
+e o acumulo vira um primeiro harmonico mensuravel.
+
+### As duas licoes gerais
+
+1. **Array linear nao tem "canal" por indice simples.** Antes de escrever num
+   campo multi-canal, checar a convencao de indexacao lendo a funcao que
+   CONSOME o campo, nao a que o declara.
+2. **Um padrao com gradiente concentrado numa regiao mede o comportamento
+   dessa regiao, nao da populacao.** Se a metrica e' uma media populacional,
+   o estimulo tambem tem que ser populacional.
+
+### O que isto muda
+
+Antes: "sinal e movimento nao se acoplam" -> descartado como impossivel.
+Agora: acoplam com t=+32.9. O que falta nao e' o mecanismo, e' **um sinal que
+o proprio sistema produza** (nao injetado a mao) para fechar o ciclo
+metabolismo -> sinal -> movimento -> estrutura.
