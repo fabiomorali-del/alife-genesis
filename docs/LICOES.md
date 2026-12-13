@@ -1769,3 +1769,111 @@ Predicao falsificavel: com persistencia de cadeia, o numero de passos ate'
 fechar laco cai de ~aleatorio para ~n, e o anel maximo deve crescer com
 `n_lip` -- ao contrario da frente 1. Se crescer, o teto era caminhada
 aleatoria. Se nao crescer, e' mais fundo que isso.
+
+---
+
+## L38. Persistencia de cadeia: implementada duas vezes, INATIVA nas duas
+
+A L37 apontou persistencia de cadeia como o unico mecanismo que quebraria o
+teto do anel pequeno. Implementado `_persist_forces` e medido com a coluna de
+mecanismo (L18). Resultado: **nao funciona**.
+
+### Versao 1 -- direcao dos vizinhos imediatos
+
+Mede retidao da cadeia como `distancia_euclidiana / passos_de_grafo`:
+
+```
+k_pers   reticidao
+ 0.00      0.006
+ 0.50      0.005
+ 2.00      0.007
+```
+
+Nenhum efeito. **Diagnostico**: pegar os 2 vizinhos imediatos de cada particula
+da' a direcao LOCAL, que numa cadeia e' o vetor de VOLTA (o vizinho anterior).
+O torque empurrava a cadeia para onde ela ja' estava se dobrando.
+
+### Versao 2 -- direcao a `l_pers` passos de grafo
+
+Corrigido para caminhar `reach` passos pela cadeia. Medido:
+
+```
+k_pers  l_pers   reticidao   ligacoes
+ 0.0      2.0      0.0076       601
+ 1.0      3.0      0.0042       602
+ 3.0      3.0      0.0078       598
+ 3.0      6.0      0.0080       595
+10.0      6.0      0.0144       406   <- corpo colapsou
+```
+
+Retidao sobe de 0.0076 para 0.0144 **apenas quando o corpo ja' colapsou**
+(ligacoes 601 -> 406, excentricidade 11-14). Ou seja: o unico ponto onde o
+numero "melhora" e' onde a cadeia foi destruida. **Nao ha' regime onde a
+persistencia endireita a cadeia mantendo o corpo.**
+
+### Por que provavelmente falha
+
+`F = k_pers * componente_transversal(direcao_futura)` empurra cada ligacao para
+alinhar com uma direcao medida adiante na cadeia. Mas a cadeia e' **flexivel em
+todos os sitios ao mesmo tempo**: alinhar o sitio k com o k+reach apenas desloca
+a dobra para o sitio vizinho. Sem uma restricao que acumule (energia de
+curvatura com alcance, ou um campo externo de direcao), a forca local nao
+produz ordem global.
+
+Este e' um resultado conhecido da fisica de polimeros: a persistencia emerge do
+**potencial de angulo entre ligacoes sucessivas com alcance**, nao de uma forca
+transversal de alinhamento. `k_bend` (L27) e' a versao correta disso e ja' foi
+implementado -- e e' exatamente ele que faz o trade-off tenso/menor da L37.
+
+### Placar final do bloqueio "membrana"
+
+```
+#     hipotese                              veredito       medida
+L22   valencia direcional                    REFUTADO      iso 126 > dir 65
+L23   vida da ligacao -> aneis               ACEITO        Spearman +1.000
+L24   ciclos cercam area                     REFUTADO      0 de 38 acima de 5%
+L25   densidade/repulsao -> area             REFUTADO      teto 0.7%
+L26   aneis sao novelos                      ACEITO        eficiencia mediana 0.164
+L27   curvatura endireita                   ACEITO 18x    massa 0.39->2.61%
+L28   anel separa composicao                 REFUTADO      z=+1.35
+L29   corpo e' malha (97.8%)                 ERRO DE BUG   cobertura real 45.5%
+L30   bug do act invertia veredito             ---         razao 1.023 -> 1.544
+L31   reator separa (volume)                 NAO SEPARA    t=-1.57
+L32   k_bar cria salto                       REFUTADO      t=+0.56
+L33   afinidade -> salto                     DIRECAO OK    t=-9.12 (W fixo)
+L34   afinidade invertida -> interior        NAO SEPARA    t=-0.93
+L35   salto e' dependente de grid            INVALIDADO    3.33x entre W
+L36   eficiencia e' invariante de grid       ACEITA        1.17x
+L37   anel pequeno e' teto estrutural        MEDIDO        materia 2.7x, anel igual
+L38   persistencia de cadeia                 INATIVO       0.0076 -> 0.0144 (colapsado)
+```
+
+**17 hipoteses. 3 aceitas, 10 refutadas, 2 eram bugs, 2 nao separaram.**
+Nenhuma membrana.
+
+### O que o motor tem hoje que nao tinha ha' 17 licoes
+
+```
+k_bend      rigidez de curvatura     ACEITO, 18x na eficiencia, invariante de grid
+cons_mult   afinidade por especie    ACEITO como direcao (dose-resposta)
+k_wall      volume excluido          parede concentrada 1.54x
+k_bar       permeabilidade           REFUTADO, dependente de grid
+wall_probe  controle de parede       permite medir sem bloquear
+k_pers      persistencia de cadeia   INATIVO, documentado
+```
+
+Calibracao 5/5 intacta com todos os defaults desligados.
+
+### O erro que nao vou repetir
+
+Duas implementacoes de persistencia, ambas medidas como inativas **antes** de
+qualquer conclusao sobre o anel. E' a L18 aplicada de proposito: a coluna de
+mecanismo vem antes da coluna de efeito. Custo: 2 tentativas. Economia: nao
+escrevi uma licao afirmando que "persistencia nao resolve o anel" baseado em
+numero que nao mexia em nada.
+
+O proximo passo, se houver, nao e' outro mecanismo de alinhamento. E' aceitar o
+que a L37 mediu: com valencia 2 e atracao isotropica, o que se forma e' caminho
+aleatorio ramificado, e nenhum ajuste local muda a estatistica de fechamento de
+laco. Quebrar isso exige mudar a **estatistica da cadeia** (valencia > 2 com
+geometria fixa, ou restricao de malha), nao a forca entre sitios.

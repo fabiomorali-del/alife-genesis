@@ -170,6 +170,13 @@ class CosmologyConfig:
         # Existe como CONTROLE: sem ele, k_bar=0 nao gera wall[] e nao ha'
         # baseline para o salto de concentracao na parede.
         self.wall_probe = False
+        # PERSISTENCIA DE CADEIA (polimero semi-flexivel).
+        # Diferente de k_bend: k_bend pune o angulo local, nao cria DIRECAO.
+        # k_pers alinha cada ligacao com a direcao dos vizinhos de cadeia,
+        # dando comprimento de persistencia > l0. Caminho reto fecha laco
+        # grande; caminho aleatorio so' fecha curto (L37).
+        self.k_pers = 0.0
+        self.l_pers = 2.0
         self.seed = 1
 
         for k, v in over.items():
@@ -201,7 +208,8 @@ class CosmologyConfig:
                 "cons_rate", "rbind", "rbreak", "form_prob", "bond_energy_cost",
                 "W", "H", "C", "D", "decay", "emit_rate", "phi_kappa",
                 "f_active", "chi", "ica_window", "k_bend", "bond_angle",
-                "bend_cap", "k_wall", "r_wall", "k_bar", "wall_probe", "seed")
+                "bend_cap", "k_wall", "r_wall", "k_bar", "wall_probe",
+                "k_pers", "l_pers", "seed")
 
     def to_dict(self) -> dict:
         d = {n: getattr(self, n) for n in self._SCALARS}
@@ -490,6 +498,137 @@ def _wall_forces(x, L, bi, bj, act, n_bonds, F, k_wall, r_wall):
                             F[m, 0] += f * dx
                             F[m, 1] += f * dy
                     m = nxt[m]
+
+
+@njit(cache=True, fastmath=True)
+def _persist_forces(x, L, bi, bj, act, n_bonds, F, k_pers, l_pers):
+    """PERSISTENCIA DE CADEIA -- polimero semi-flexivel.
+
+    POR QUE ISTO E' DIFERENTE DE k_bend (L37):
+    - `k_bend` pune o angulo entre ligacoes SUCESSIVAS. Isso endireita
+      segmentos locais mas nao cria DIRECAO: numa cadeia longa o angulo local
+      pode ser 180 graus e a cadeia ainda fazer caminho aleatorio.
+    - Aqui a forca alinha cada ligacao com a ORIENTACAO MEDIA da cadeia a
+      distancia de `l_pers` -- e' o `persistence length` de polimero real.
+      Uma direcao persiste por varios sitios, entao a cadeia vai reta ate'
+      curvar devagar. Caminho reto fecha laco grande; caminho aleatorio so'
+      fecha laco curto (L37, frente 1).
+
+    Como funciona: para cada ligacao (i,j), procura as ligacoes vizinhas ate'
+    distancia `l_pers` em passos de grafo e calcula a direcao media delas
+    (propagada pelo grafo). Aplica torque em i e j para alinhar com essa media.
+
+    E' conservativo em primeira ordem: as forcas em i e j sao opostas e
+    transversais a ligacao.
+    """
+    if k_pers == 0.0:
+        return
+    n = x.shape[0]
+    half = 0.5 * L
+    # adjacencia compacta a partir das ligacoes ativas
+    deg = np.zeros(n, dtype=np.int64)
+    for k in range(n_bonds):
+        if act[k]:
+            deg[bi[k]] += 1
+            deg[bj[k]] += 1
+    nb0 = np.zeros(n, dtype=np.int64)
+    nb1 = np.zeros(n, dtype=np.int64)
+    for k in range(n_bonds):
+        if not act[k]:
+            continue
+        i = bi[k]
+        j = bj[k]
+        if deg[i] == 1:
+            nb0[i] = j
+        elif deg[i] == 2:
+            if nb0[i] == 0:
+                nb0[i] = j
+            else:
+                nb1[i] = j
+        else:
+            nb0[i] = j
+        if deg[j] == 1:
+            nb0[j] = i
+        elif deg[j] == 2:
+            if nb0[j] == 0:
+                nb0[j] = i
+            else:
+                nb1[j] = i
+        else:
+            nb0[j] = i
+    # DIAGNOSTICO (medido): pegar so' os 2 vizinhos imediatos da a direcao
+    # LOCAL, que numa cadeia e' o vetor de volta -- o torque empurrava a
+    # cadeia para onde ela ja' estava dobrando (reticidao ficou em 0.006 em
+    # todas as forcas). A direcao de persistencia tem de ser medida a
+    # `reach` passos de grafo, atravessando a cadeia.
+    reach = int(l_pers)
+    if reach < 2:
+        reach = 2
+    # caminha `reach` passos a partir de i (sem voltar por j) e de j (sem i)
+    for k in range(n_bonds):
+        if not act[k]:
+            continue
+        i = bi[k]
+        j = bj[k]
+        dx = x[j, 0] - x[i, 0]
+        dy = x[j, 1] - x[i, 1]
+        if dx > half:
+            dx -= L
+        elif dx < -half:
+            dx += L
+        if dy > half:
+            dy -= L
+        elif dy < -half:
+            dy += L
+        r = math.sqrt(dx * dx + dy * dy)
+        if r < 1e-12:
+            continue
+        ux = dx / r
+        uy = dy / r
+        # direcao futura a partir de j: seguir a cadeia `reach` passos
+        cx = 0.0
+        cy = 0.0
+        ok = False
+        cur = j
+        prev = i
+        for _ in range(reach):
+            nxt = -1
+            if nb0[cur] != prev and nb0[cur] >= 0:
+                nxt = nb0[cur]
+            elif nb1[cur] != prev and nb1[cur] >= 0:
+                nxt = nb1[cur]
+            if nxt < 0:
+                break
+            vx = x[nxt, 0] - x[cur, 0]
+            vy = x[nxt, 1] - x[cur, 1]
+            if vx > half:
+                vx -= L
+            elif vx < -half:
+                vx += L
+            if vy > half:
+                vy -= L
+            elif vy < -half:
+                vy += L
+            cx += vx
+            cy += vy
+            prev = cur
+            cur = nxt
+            ok = True
+        if not ok:
+            continue
+        mr = math.sqrt(cx * cx + cy * cy)
+        if mr < 1e-9:
+            continue
+        sx = cx / mr
+        sy = cy / mr
+        # alinha a ligacao atual com a direcao `reach` passos a frente:
+        # componente transversal
+        tx = sx - (sx * ux + sy * uy) * ux
+        ty = sy - (sx * ux + sy * uy) * uy
+        F[i, 0] += k_pers * tx
+        F[i, 1] += k_pers * ty
+        F[j, 0] -= k_pers * tx
+        F[j, 1] -= k_pers * ty
 
 
 @njit(cache=True, fastmath=True)
@@ -1040,6 +1179,9 @@ class Universe:
         if c.k_bend != 0.0:
             _bend_forces(self.x, c.L, self.bi, self.bj, self.act, self.n_bonds,
                          self.F, c.k_bend, c.bond_angle, c.bend_cap)
+        if c.k_pers != 0.0:
+            _persist_forces(self.x, c.L, self.bi, self.bj, self.act,
+                            self.n_bonds, self.F, c.k_pers, c.l_pers)
         if c.k_wall != 0.0:
             _wall_forces(self.x, c.L, self.bi, self.bj, self.act, self.n_bonds,
                          self.F, c.k_wall, c.r_wall)
