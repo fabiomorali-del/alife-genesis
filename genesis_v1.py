@@ -801,17 +801,23 @@ def _diffuse(G, Gn, W, H, C, D, decay, dt, nsub, wall, k_bar):
 
 
 @njit(cache=True, fastmath=True)
-def _wall_density(wall, W, H, C, bi, bj, x, n_bonds, L, r_cell):
+def _wall_density(wall, W, H, C, bi, bj, act, x, n_bonds, L, r_cell):
     """Marca em `wall[]` as celulas do grid que um segmento de ligacao ocupa.
 
     E' a ponte entre a quimica (ligacoes como segmentos) e o campo de difusao.
     Sem isto o nutriente atravessa a membrana como se ela nao existisse
     (L28: anel com 55 particulas dentro, TVD z=+1.00).
+
+    PRECISA DO MASK `act`: slots inativos mantem bi/bj antigos, entao sem o
+    teste o kernel desenhava parede para ligacoes MORTAS e a cobertura subia
+    sem quimica nenhuma (medido: 99.9% com 509 ligacoes, nonsense).
     """
     inv_dx = W / L
     inv_dy = H / L
     half = 0.5 * L
     for k in range(n_bonds):
+        if not act[k]:
+            continue
         if bi[k] < 0 or bj[k] < 0:
             continue
         ax = x[bi[k], 0]
@@ -1051,8 +1057,8 @@ class Universe:
         nsub = max(1, int(math.ceil(c.D * DT / (0.2 * dx2))))
         if c.k_bar > 0.0:
             self.wall[:] = 0.0
-            _wall_density(self.wall, c.W, c.H, c.C, self.bi, self.bj, self.x,
-                          self.n_bonds, c.L, c.r_wall)
+            _wall_density(self.wall, c.W, c.H, c.C, self.bi, self.bj,
+                          self.act, self.x, self.n_bonds, c.L, c.r_wall)
         _diffuse(self.G, self.Gn, c.W, c.H, c.C, c.D, c.decay, DT, nsub,
                  self.wall, c.k_bar)
         # energia injetada pela componente nao-reciproca (unidades de energia)

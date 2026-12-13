@@ -1193,3 +1193,77 @@ Predição falsificável que fica: **a fração de cobertura deve cair
 proporcionalmente ao número de ligações.** Com 60 ligações (10x menos) a
 cobertura deveria ser ~10x menor. Se não for, o corpo se reorganiza para
 cobrir e a lei é outra.
+
+---
+
+## L30. A L29 estava ERRADA: o bug do `act` inverteu o veredito
+
+A L29 concluiu "o corpo é uma MALHA, cobertura 97.8%, `k_bar` não pode
+funcionar". **Tudo isso era artefato de bug.** Esta lição existe para desfazer
+a anterior.
+
+### O bug exato
+
+`_wall_density` recebia `n_bonds` mas **não recebia nem testava `act[]`**. Os
+slots de ligação inativos mantêm `bi`/`bj` antigos e válidos, então o kernel
+desenhava parede para **ligações mortas**. Como o buffer de ligações é grande
+(`cap` até 4516 contra ~600 ativas), ele varria centenas de segmentos
+fantasma e saturava o grid.
+
+Efeito medido da correção:
+
+```
+                    ANTES (bug)      DEPOIS (corrigido)
+cobertura do grid       97.8%              45.5%
+razao dentro/fora       1.023              1.544
+veredito            "MALHA, sem saida"   "parede CONCENTRADA"
+```
+
+A razão 1.023 dizia "parede uniforme, `k_bar` inútil". A razão real é **1.544**:
+a parede é 54% mais densa dentro do anel. **O caminho que a L29 fechou está
+aberto.**
+
+### Segundo bug no mesmo dia: segfault
+
+Um teste que passei `active_bonds()` (subset) junto com `n_bonds` completo deu
+**SIGSEGV** — o kernel leu `bi[k]` além do array. Regra: kernel que recebe
+`(bi, bj, n_bonds)` só pode ser chamado com os buffers **completos**; subset
+exige `n = len(subset)`.
+
+### O efeito real do k_bar sobre parede concentrada
+
+```
+k_bar  reator   contraste medio   significativos
+ 0.00  False        -0.4320           0/2
+ 0.00   True        +0.2536           1/2
+ 0.90  False        +0.3543           0/2
+ 0.90   True        -0.0240           0/2
+ 0.99  False        +0.1966           0/2
+ 0.99   True        -0.6319           0/2
+```
+
+`reator sozinho +0.2536 -> com k_bar=0.99 -0.6319`. O sinal **inverte** e o
+módulo cresce. A direção do mecanismo está certa: barreira de campo + reator
+esvazia o interior.
+
+**Mas 0/2 significativos em todos os braços.** O efeito é grande e a variância
+entre seeds é maior ainda (contraste vai de -0.96 a -0.31 entre seeds 11 e 12
+com os mesmos parâmetros). Não posso chamar de descoberta.
+
+### O que isso ensina sobre "quebrar tetos"
+
+O teto da L29 era **um bug**, não um limite. Foi quebrado corrigindo uma linha.
+Mas o teto da L30 — significância — **não** foi quebrado por força: dois braços
+com efeito de 0.6 e ainda `p > 0.05`.
+
+A regra que emerge: **teto empírico se quebra identificando o mecanismo que o
+impõe, não aumentando o parâmetro.** E antes de declarar que um teto é físico,
+é obrigatório verificar que o instrumento não está quebrado — a L29 gastou uma
+lição inteira medindo parede de ligação morta.
+
+### Próximo passo obrigatório
+
+Não é mais `k_bar`. É **variância**: 3+ seeds por braço, e reportar o efeito
+contra o desvio ENTRE seeds, não só contra o nulo de posição. Com desvio
+dentro da condição de ~0.3, é preciso efeito > 0.9 para separar — o que exige
+ou mais partículas, ou mais passos, ou parede mais seletiva (razão >> 1.5).
