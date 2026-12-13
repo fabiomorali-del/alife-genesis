@@ -980,3 +980,38 @@ está registrado em `probe_compartimento_nulo.py`. **Sem esse controle passar de
 Regra que fica: **toda medida de "dentro vs fora" precisa de nulo de posição**,
 não só de nulo de embaralhamento, porque a geo­metria amostra o campo de
 densidade de forma enviesada.
+
+### O controle nulo reprovou (resultado final)
+
+`probe_compartimento_nulo.py` — mesma forma, mesma area, 200 posicoes
+aleatorias:
+
+```
+TVD observado (dentro vs fora) = 0.1298
+TVD nulo: media 0.0822  desvio 0.0352  p95 0.1499  (n=200)
+z = +1.35     (exige |z| >= 3)
+```
+
+**Reprovado.** 0.1298 esta a 1.35 desvios do que uma forma vazia do mesmo
+tamanho colocada ao acaso produz. O efeito e' **densidade local**, nao
+compartimento. Nao ha' membrana, e agora isso esta medido com controle.
+
+Corolario: se eu tivesse parado no TVD=0.13, teria publicado um falso positivo
+-- o numero parecia forte contra um limiar arbitrario de 0.10 que eu mesmo
+escolhi em `probe_compartimento.py`. **Criterio tem de ser contra nulo, nunca
+contra um numero escolhido a dedo.**
+
+### Estado do bloqueio "membrana"
+
+| etapa | estado | evidencia |
+|---|---|---|
+| aneis fecham | SIM | max_laco 1->6 com vida da ligacao (L23) |
+| aneis sao tensos | SIM | eficiencia 0.164 -> 2.976 com k_bend (L27) |
+| aneis sao grandes | NAO | maior ciclo 36 nos, 2.19% da caixa |
+| anel cerca quimica | **NAO** | z=+1.35, reprovado no nulo (L27) |
+
+O gargalo final nao e' mais geometria do anel -- e' que **um anel sozinho nao
+gera interior diferente**. Para separar dentro de fora a membrana precisa
+**selecionar transporte**, e no motor nada impede uma particula de atravessar
+uma ligacao: ligacoes sao atratores, nao paredes. Sem barreira de
+permeabilidade (custo de cruzar a cadeia), todo anel e' decorativo.
