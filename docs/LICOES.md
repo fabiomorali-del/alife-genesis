@@ -484,3 +484,397 @@ Fica portanto em aberto a proposta original — trocar a MI pelo ICA no `phi` �
 **cancelada por falta de base**. O `phi` continua com as métricas da L15.
 
 **Código:** `probe_ica_stability.py`; dados em `relatorios/ica_stability.json`.
+
+---
+
+## L22. Fechamento de anel: topologia é invariante exato, mas eu errei quem causa os ciclos
+
+### O diagnóstico que abriu o caminho (esta parte está certa)
+
+Todas as métricas anteriores mediam **grandeza** (maior componente, mediana de
+tamanho, MI). Uma membrana não é uma cadeia grande: é um **laço fechado**. Cadeia
+e anel têm o mesmo tamanho e topologia diferente.
+
+Invariante exato, sem estimador e sem ruído de amostragem:
+
+```
+b1 = E − V + C     (primeiro número de Betti = laços independentes)
+b1 = 0 → floresta (cadeias, estrelas)
+```
+
+Medido nos 3 regimes de química originais (`probe_topologia.py`):
+
+```
+      regime     E    V    C   b1   b1/E   maior_b1   componentes >=3 laços
+intermediario  498  571   98   25  0.050        1              0
+quimica_forte  528  579   92   41  0.078        2              0
+    membrana   590  606   53   37  0.063        4              1
+```
+
+**`b1/E` alto é uma armadilha de leitura.** 41 laços em 92 componentes parece
+muita coisa, mas o maior componente tem só 2 laços: são **triângulos acidentais**,
+um por componente pequena. Nenhuma malha.
+
+### Refutação 1: sítio oposto a 180° não fecha anel
+
+Sítio livre em `θ+π` → `max_laco` caiu de 2 para **1**. 180° é **cadeia reta**;
+reta nunca fecha. Polígono de `n` lados precisa de `β = π − 2π/n`.
+
+### Refutação 2 (L18 aplicada): o torque estava inativo por 3 razões
+
+Medindo o mecanismo (`alinh = <|cos(θᵢ, direção da ligação)|>`, `2/π = 0.637`
+para ângulo aleatório):
+
+```
+ k_torque  alinh
+        0  0.646   ← aleatório
+        8  0.638   ← ainda aleatório
+    20000  0.619   ← ainda aleatório, 2500× o valor original
+```
+
+Três causas, todas minhas:
+1. **Constante de tempo**: `1/γ_rot = 100 passos`, vida da ligação = **32
+   passos**. `θ` nunca chegava ao alvo. Varrendo `k × γ_rot`: `k=20000, γ=200`
+   → `alinh=0.981`.
+2. **Âncora degenerada**: eu somava os vetores de ligação de cada partícula, e
+   **numa cadeia os vizinhos ficam em lados opostos — a soma é exatamente zero**.
+3. **Âncora instável**: recomputar `θ` do grafo a cada passo falha porque os
+   índices de ligação mudam na compactação. A correção é gravar `θ` **no momento
+   em que a ligação se forma**.
+
+### Refutação 3: cone estreito mata a química antes de criar ordem
+
+```
+ cone   ângulo   ligações   max_laco
+ 0.50      60°       527        5
+ 0.85      32°       445        1
+ 0.97      14°        57        0    ← ligação morre
+```
+
+A anisotropia é um **imposto sobre a taxa de ligação**: exige os **dois**
+parceiros alinhados, então a taxa é o produto das duas frações.
+
+### O erro central desta lição: o controle me contradisse
+
+Rodei v3 com `Ebond=3.0, rbreak=0.090` — e o **controle isotrópico**
+produziu componentes **maiores e mais cicladas** que o modo direcional:
+
+```
+   metrica   isotropico   direcional   razao
+         E       612.25       528.75    0.86
+     maior       126.75        65.50    0.52
+  max_laco         5.50         3.00    0.55
+     n_ge3         3.00         1.00    0.33
+```
+
+Eu tinha atribuído os ciclos à valência direcional. **Não são dela.** Foram
+produzidos por `Ebond=3.0 / rbreak=0.090`, que eu havia ligado nos *dois* braços
+sem perceber — e a anisotropia, longe de ajudar, **custa** 48% do tamanho do
+corpo. Ver L23 para a análise correta.
+
+**Lição de método:** eu mudei **duas** variáveis ao mesmo tempo (direcionalidade
+e força de ligação) e li o efeito como se fosse de uma. O controle isotrópico
+salvou o resultado. Sem ele, teria publicado uma conclusão invertida.
+
+**Código:** `probe_topologia.py`, `probe_malha.py`, `probe_anel.py`,
+`probe_direcional.py`; dados em `relatorios/topologia.json`, `malha.json`,
+`anel.json`, `direcional_v3.json`.
+
+---
+
+## L23. O que fecha anel é TEMPO DE VIDA da ligação — não direção de valência
+
+Resolve o bloqueio nº 1 do projeto com uma variável só.
+
+### O experimento correto (uma variável por vez)
+
+Física **puramente isotrópica** (`dir_valence=0`), varrendo apenas força e
+duração da ligação. `probe_fechamento.py`, 1500 passos, 3 sementes:
+
+```
+ Ebond  rbreak    vida  passos     E  maior  max_laco  n>=3
+  0.40   0.038   0.055      11   194     8.7      1.00  0.00
+  0.90   0.045   0.097      19   460    24.3      1.00  0.00
+  1.80   0.060   0.319      64   562    62.7      2.00  0.00
+  3.00   0.075   0.868     174   600    97.3      3.33  2.33
+  3.00   0.090   1.785     357   611   126.0      6.00  2.67
+  6.00   0.090   1.785     357   611   126.0      6.00  2.67
+```
+
+```
+  Spearman(vida, componentes >=3 laços) = +1.000
+  Spearman(vida, max_laco)              = +1.000
+```
+
+Monotônico em toda a faixa. **Fechamento de anel é limitado por tempo, não por
+falta de direção na valência.**
+
+### O detalhe que prova qual mecanismo age
+
+`Ebond=6.0` dá **exatamente** o mesmo resultado que `Ebond=3.0` (357 passos,
+126 nós, 6 laços). Não é coincidência: com `rbreak=0.090`, quem quebra a ligação
+é a **tensão mecânica**, não a flutuação térmica. A partir daí, aprofundar o poço
+não muda nada — a variável saturada é `rbreak`.
+
+Isso é o teste de mecanismo da L18 aplicado ao contrário: não basta a variável
+estar ligada, é preciso saber **qual processo está no controle**. Aqui: quebra
+mecânica controla, quebra térmica não.
+
+### Comparação honesta com a valência direcional
+
+Mesma força de ligação (`Ebond=3.0`, `rbreak=0.090`), 4 sementes:
+
+```
+   metrica   isotropico   direcional   razao
+         E       612.25       528.75    0.86
+     maior       126.75        65.50    0.52
+  max_laco         5.50         3.00    0.55
+     n_ge3         3.00         1.00    0.33
+```
+
+A anisotropia **custa 48% do tamanho do corpo** e reduz ciclos em 2/3. Ela
+continua no motor (`dir_valence`, `bond_angle`, `cos_cone`, `chir`) como
+instrumento disponível, mas está desligada por padrão e **não é** o caminho para
+membrana.
+
+### O que isso muda no diagnóstico de "não há membrana"
+
+O bloqueio nunca foi geométrico. Era **cinético**: a ligação vivia 11 passos
+(2% do tempo necessário) e nenhum corpo sobrevivia o bastante para as pontas se
+encontrarem. A observação anterior de que "as pontas estão ao alcance"
+(1 par a 0.0183 dentro de `rbind=0.045`) estava certa — faltava era o corpo
+existir tempo suficiente para tentar o encontro.
+
+### O que ainda falta para membrana
+
+Temos ciclos (6 laços, componente de 126 nós), mas não **compartimento**. E a
+L24 mostra que os ciclos são **frestas**, não cercas: 38 ciclos, o maior com
+0,37% da área da caixa e **zero partículas** dentro. `b1` conta laços; não mede
+área cercada nem separação. Ver L24.
+
+**Código:** `probe_fechamento.py`; dados em `relatorios/fechamento.json`.
+
+---
+
+## L24. `b1` conta frestas, não cercas: topologia de grafo não é topologia de espaço
+
+Corrige o otimismo da L23. Ter 6 laços numa componente de 126 nós **não**
+significa ter um compartimento.
+
+### A medida que separa as duas coisas
+
+`probe_compartimento.py` reconstrói cada ciclo fundamental como **polígono
+geográfico** (caminho mais curto entre as pontas da aresta não-árvore, posições
+reais das partículas) e mede:
+
+1. **Área cercada** pela fórmula do cadarco.
+2. **Composição química** dentro vs fora do polígono (TVD).
+
+Resultado com o melhor regime da L23 (`Ebond=3.0`, `rbreak=0.090`, 611 ligações):
+
+```
+  #   nos       area   %caixa   area/(n*l0^2)
+  0     6    0.00369     0.37           0.684
+  1    17    0.00253     0.25           0.166
+  2     7    0.00126     0.13           0.200
+  3     4    0.00123     0.12           0.341
+```
+
+```
+  ciclos fundamentais (b1)                  = 38
+  maior ciclo                               = 6 nós, 0.37% da caixa
+  ciclos com área >= 5% da caixa            = 0 de 38
+  partículas dentro do maior ciclo          = 0
+```
+
+**Zero de 38 ciclos cerca área útil. O maior envolve nenhuma partícula.**
+
+### Por que a L23 pareceu boa e não era
+
+`b1 = E − V + C` é uma propriedade **do grafo**, e um grafo pode ter muitos
+ciclos que, desenhados no plano, são frestas minúsculas. Com 611 ligações em
+~1500 partículas, os ciclos são triângulos e quadrados de 3–6 nós — cada um
+cerca `0.001–0.004` de área numa caixa de área 1.
+
+A coluna `area/(n·l0²)` mostra o diagnóstico: valores **0.17–0.68** significam
+que a área cercada é da mesma ordem do que os próprios segmentos ocupam. Um
+ciclo assim não tem interior — é um triângulo de moléculas encostadas.
+
+### O critério que passa a valer
+
+> **Compartimento exige (a) área cercada e (b) composição diferente dentro e
+> fora.** Nenhuma das duas é medida por `b1`. Uma malha de 60 nós cercando 20%
+> da caixa com interior enriquecido é membrana; 38 frestas de 4 nós não são.
+
+E o controle que evita repetir o erro: **contar quantas partículas ficam dentro
+do polígono**. Se o interior é vazio, não há nem o que medir.
+
+### O que muda no plano
+
+A cadeia de raciocínio "ligação mais longa → mais laços → compartimento" está
+quebrada no último passo. Ligação longa dá **corpos maiores** (126 nós, medido na
+L23) e mais ciclos, mas os ciclos são pequenos e locais. Para cercar área é
+preciso **malha**: muitas ligações por partícula, espaçamento `l0` pequeno,
+valência local alta — não apenas persistência.
+
+**Código:** `probe_compartimento.py`; dados em
+`relatorios/compartimento.json`.
+
+---
+
+## L25. Área cercada tem teto de ~0,7% da caixa: densidade multiplica ciclos, não cercas
+
+A L24 dizia "para cercar área é preciso malha". Testei subindo densidade de
+ligação (valência, `l0`, `rbind`). A hipótese falhou de forma informativa.
+
+```
+ V_lip     l0  rbind   lig   maior  ciclos  area_max  %caixa
+     2  0.030  0.045   663     190      74   0.00729    0.73
+     3  0.030  0.045   808     356     218   0.00622    0.62
+     3  0.022  0.045   798     126     218   0.00373    0.37
+     4  0.022  0.055   966     283     366   0.00656    0.66
+     4  0.018  0.055   954     165     364   0.00611    0.61
+     5  0.018  0.065  1120     216     535   0.00483    0.48
+```
+
+Leitura direta:
+
+- Ligações: **663 → 1120** (+69%)
+- Ciclos: **74 → 535** (7,2×)
+- Maior componente: 190 → 216 → 356 (não monotônico)
+- **Área máxima: 0,37% – 0,73%, sem tendência.** O melhor caso é o *menos*
+  denso (`V=2`), e reduzir `l0` (malha mais fina) **piora** a área (0.62 → 0.37).
+
+**Sete vezes mais ciclos não produz um único por cento a mais de área cercada.**
+
+### Por que: a malha é um novelo, não uma folha
+
+Um ciclo só cerca área se for **grande e pouco curvo**. Aqui, mais ligações
+produzem mais ciclos **pequenos e locais** — triângulos de 3–6 nós que se
+empilham num glóbulo. A área cercada por um ciclo de `n` nós com aresta `l0` é da
+ordem de `n·l0²/4π`; para cercar 20% de uma caixa de lado 1 com `l0=0.03` seriam
+necessários ~280 nós num único anel — e o corpo tem 216 nós no total, compactado
+(Rg medido antes: 0.062 para 92 nós = novelo de Gauss).
+
+O impedimento é geométrico e anterior à química: **um polímero em 2D com
+atratores de curto alcance colapsa** (novelo de Gauss, raio ~N^0.5·l0) em vez de
+estender uma folha (raio ~N^0.75, que exigiria rigidez de persistência longa).
+
+### O que isso descarta definitivamente
+
+- ~~Valência direcional~~ (L22: custa 48% do corpo, não cria ciclos)
+- ~~Ligação mais longa~~ (L23: cria corpos grandes e ciclos, mas frestas)
+- ~~Mais densidade de ligação~~ (L25: multiplica ciclos, área saturada em 0.7%)
+- ~~Mais valência / l0 menor~~ (L25: piora a área)
+
+### O que sobra como caminho (não testado)
+
+Cercar área exige **rigidez de persistência**: o corpo tem de ser longo e fino,
+não compacto. Ingredientes candidatos:
+
+1. **Repulsão de médio alcance entre espécies do corpo** — força o corpo a se
+   estender em vez de colapsar (`A` com sinal negativo entre lipídios, hoje
+   atrativo).
+2. **Ângulo de ligação rígido** (`bond_angle` já existe) com **persistência longa**
+   (`gamma_rot` baixo) — o oposto da combinação que testei na L22.
+3. **`kcore` menor ou negativo** para o corpúsculo, aliviando o empacotamento.
+
+A predição falsificável que fica registrada: **se o corpo estender (Rg/contorno
+subir de 0.02 para ≥0.15), a área cercada deve subir com ele.** Se estender e a
+área não subir, o problema é outro (compatibilidade de sítio, não geometria).
+
+**Código:** varredura inline; dados em `relatorios/compartimento.json` (caso base).
+
+---
+
+## L26. O anel existe mas está AMASSADO: eficiência de 0.004 explica todas as negativas
+
+Fecha a sequência L23→L25 com o mecanismo exato.
+
+### A medida que resolve
+
+Um anel de `n` nós com aresta `l0` cercaria, se fosse **regular**:
+
+```
+A_regular = n·l0² / (4·tan(π/n))
+```
+
+Comparando com a área de fato cercada:
+
+```
+eficiência = A_medida / A_regular
+  1.0  = anel regular (aberto, tenso)
+  >1   = circuito frouxo
+  <<1  = anel DOBRADO (amassado sobre si mesmo)
+```
+
+Medido (`l0=0.022`, melhor regime, 611 ligações):
+
+```
+ nos       area  area_regular  eficiencia
+  14    0.00388       0.00742       0.523
+   6    0.00352       0.00126       2.799   ← triângulo frouxo
+  24    0.00292       0.02206       0.133
+  21    0.00286       0.01686       0.170
+  20    0.00242       0.01528       0.158
+  47    0.00031       0.08495       0.004   ← 250× dobrado
+```
+
+**Mediana dos anéis com ≥5 nós: 0.164.** O maior anel (47 nós) tem eficiência
+**0.004**: precisaria de 0.085 de área e cerca 0.0003.
+
+### O que isso explica de uma vez
+
+Todas as negativas anteriores têm a mesma causa, e não é falta de laço:
+
+| variável testada | resultado | causa real |
+|---|---|---|
+| valência direcional (L22) | custa 48% do corpo | não endireita o anel |
+| ligação longa (L23) | corpos de 126 nós, 6 laços | anéis pequenos e dobrados |
+| densidade de ligação (L25) | 535 ciclos, área saturada | mais anéis dobrados |
+| repulsão/`Rg` (L25) | Rg 0.022 → 0.138 | estica o corpo, não o anel |
+
+Nenhuma dessas variáveis controla **tensão do anel**. Um polímero em 2D com
+atratores de curto alcance forma novelo; os ciclos que aparecem são nós
+apertados dentro do novelo, não contornos.
+
+### A conta que dimensiona o problema
+
+Nós necessários num **único anel regular** para cercar uma fração da caixa
+(área 1):
+
+```
+  l0=0.022:  2% -> 23 nós   5% -> 37 nós   10% -> 51 nós   20% -> 73 nós
+  l0=0.030:  2% -> 17 nós   5% -> 27 nós   10% -> 38 nós   20% -> 53 nós
+```
+
+Com **eficiência 0.16** (a mediana real), esses números multiplicam por ~6:
+para 5% seriam ~220 nós num único anel tenso. O motor tem 300 lipídios no
+universo inteiro.
+
+### O que sobra como caminho real
+
+Não é valência, não é densidade, não é `Rg` médio. É **tensão de contorno**:
+o anel precisa ser mais estável aberto do que dobrado. Ingredientes candidatos,
+em ordem de plausibilidade física:
+
+1. **Repulsão entre segundos vizinhos** (penalizar dobra): em polímeros isso é o
+   termo que dá persistência (`kink-jump`, potencial de弯曲). Sem ele, dobrar é
+   sempre energeticamente livre.
+2. **Energia de curvatura** (bending stiffness): penalizar ângulo de ligação
+   fora de `β` na **energia**, não no filtro de formação. Filtro recusa ligação;
+   energia deixa a ligação existir mas paga o preço da dobra.
+3. **`l0` maior com `rbind` maior**: anel de menos nós cabe tenso na caixa.
+
+A predição falsificável que fica registrada: **se a eficiência mediana dos anéis
+subir de 0.16 para ≥0.5, a área cercada deve subir com ela.** Se subir a
+eficiência e a área não subir, o bloqueio é outro.
+
+### Sobre o erro de escala que quase publiquei
+
+Numa primeira versão desta análise escrevi "faltam duas ordens de grandeza"
+comparando o maior anel observado (17 nós) com os 37 necessários. Está errado:
+é um fator de ~2. O que está fora de escala não é o **número de nós**, é a
+**geometria** — 0.004 de eficiência, não 17 vs 37 nós.
+
+**Código:** varredura inline; dados em `relatorios/compartimento.json`.

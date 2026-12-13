@@ -139,6 +139,15 @@ class CosmologyConfig:
         self.chi_species = np.array([False, True, False, False, False, True])
         # janela do ICA (heuristica de causalidade ascendente, LICOES L17)
         self.ica_window = 64
+        # VALENCIA DIRECIONAL (anisotropia da barreira de ligacao).
+        # dir_valence = constante de torque (0 = desligado, fisica isotropica).
+        # bond_angle = angulo entre ligacoes sucessivas. pi = cadeia reta
+        #   (nunca fecha anel); < pi encurva e permite poligono fechado.
+        # cos_cone = cosseno do semiangulo do sitio livre ((-1 = sem filtro)).
+        self.dir_valence = 0.0
+        self.bond_angle = math.pi
+        self.cos_cone = 0.5
+        self.gamma_rot = 2.0
         self.seed = 1
 
         for k, v in over.items():
@@ -163,7 +172,8 @@ class CosmologyConfig:
                 "metab_rate", "rad_base", "rad_pattern", "energy_yield",
                 "cons_rate", "rbind", "rbreak", "form_prob", "bond_energy_cost",
                 "W", "H", "C", "D", "decay", "emit_rate", "phi_kappa",
-                "f_active", "chi", "ica_window", "seed")
+                "f_active", "chi", "ica_window", "dir_valence", "cos_cone",
+                "bond_angle", "gamma_rot", "seed")
 
     def to_dict(self) -> dict:
         d = {n: getattr(self, n) for n in self._SCALARS}
@@ -356,11 +366,96 @@ def _bond_dynamics(x, L, sp, bi, bj, act, ages, n_bonds, l0, kbond, Ebond,
 
 
 @njit(cache=True, fastmath=True)
+def _bond_torque(x, L, sp, bi, bj, act, n_bonds, theta, om, k_torque,
+                 gamma_rot, T, dt, dir_on):
+    """Orientacao direcional: theta aponta para as ligacoes da particula.
+
+    Mecanismo (o que faltava para existir membrana):
+    - cada particula tem um eixo theta (direcao da 'valencia');
+    - theta e' ancorado nas ligacoes REAIS, entao a frente fica ocupada e o
+      sitio livre e' theta +- bond_angle (ver _bond_formation) -> cadeia
+      encurva em vez de virar estrela;
+    - o custo de girar theta (k_torque vs T) define o comprimento de
+      persistencia: rigido demais nao fecha anel, mole demais nao forma nada.
+
+    POR QUE A ANCORA E' A PRIMEIRA LIGACAO E NAO A MEDIA:
+    numa cadeia os dois vizinhos ficam em lados opostos; somar os vetores de
+    ligacao da exatamente zero e o torque morre (medido: theta ficava em
+    0.63 = angulo aleatorio mesmo com k_torque=20000). Ancorar no vetor de
+    MENOR INDICE de ligacao da' um eixo estavel, que e' o que uma cadeia tem.
+
+    2D: torque escalar = componente z do produto vetorial r_hat x theta_hat.
+    """
+    if not dir_on:
+        return
+    n = theta.shape[0]
+    tx = np.zeros(n)
+    ty = np.zeros(n)
+    have = np.zeros(n, dtype=np.bool_)
+    half = 0.5 * L
+    for k in range(n_bonds):
+        if not act[k]:
+            continue
+        i = bi[k]
+        j = bj[k]
+        dx = x[j, 0] - x[i, 0]
+        dy = x[j, 1] - x[i, 1]
+        if dx > half:
+            dx -= L
+        elif dx < -half:
+            dx += L
+        if dy > half:
+            dy -= L
+        elif dy < -half:
+            dy += L
+        r = math.sqrt(dx * dx + dy * dy)
+        if r < 1e-12:
+            continue
+        ux = dx / r
+        uy = dy / r
+        # ancora: so' grava o primeiro vetor de ligacao de cada particula
+        if not have[i]:
+            tx[i] = ux
+            ty[i] = uy
+            have[i] = True
+        if not have[j]:
+            tx[j] = -ux
+            ty[j] = -uy
+            have[j] = True
+    noise = math.sqrt(2.0 * T * gamma_rot * dt)
+    for i in range(n):
+        if not have[i]:
+            om[i] *= math.exp(-gamma_rot * dt)
+        else:
+            cx = math.cos(theta[i])
+            cy = math.sin(theta[i])
+            # componente transversal do alvo (rotacao escalar necessaria)
+            tq = cx * ty[i] - cy * tx[i]
+            om[i] += (k_torque * tq - gamma_rot * om[i]) * dt
+            om[i] += noise * np.random.normal(0.0, 1.0) * 0.3
+        theta[i] += om[i] * dt
+        if theta[i] > math.pi:
+            theta[i] -= 2.0 * math.pi
+        elif theta[i] < -math.pi:
+            theta[i] += 2.0 * math.pi
+
+
+@njit(cache=True, fastmath=True)
 def _bond_formation(x, v, sp, e, pi, pj, ux, uy, dr, bi, bj, act, ages,
                     n_bonds, cap, bonded, val_used, V, Eact, rbind,
-                    form_prob, energy_cost, cat_n):
+                    form_prob, energy_cost, cat_n, theta, chir, bond_angle,
+                    cos_cone, dir_on):
     """Ligacao por colisao energetica. Respeita valencia, barreira de ativacao
-    (reduzida por catalisador vizinho) e custo energetico interno."""
+    (reduzida por catalisador vizinho) e custo energetico interno.
+
+    ANISOTROPIA (dir_on=True): a ligacao so' se forma se a direcao para o
+    parceiro cair dentro do cone de um sitio livre.
+      - valencia 0 usada  -> sitio livre aponta para theta
+      - valencia >=1 usada -> theta ja' foi alinhado pela ligacao existente
+        (ver _bond_torque), entao o sitio livre e' theta+pi.
+    Isso NAO e' regra de comportamento: e' a anisotropia da barreira de
+    ativacao, como em quimica real (orbital tem que estar alinhado).
+    """
     for k in range(pi.shape[0]):
         if n_bonds >= cap:
             break
@@ -376,6 +471,22 @@ def _bond_formation(x, v, sp, e, pi, pj, ux, uy, dr, bi, bj, act, ages,
             continue
         if val_used[i] >= V[a] or val_used[j] >= V[b]:
             continue
+        if dir_on:
+            ok = True
+            if V[a] > 1:
+                # sitio livre a um angulo de ligacao de theta (que a ligacao
+                # existente ja' alinhou). beta=pi -> reto (cadeia); beta<pi ->
+                # cadeia encurva e fecha anel. Quiralidade fixa por particula
+                # para que a curvatura seja coerente ao longo do corpo.
+                th = theta[i] if val_used[i] == 0 else theta[i] + chir[i] * bond_angle
+                if math.cos(th) * ux[k] + math.sin(th) * uy[k] < cos_cone:
+                    ok = False
+            if V[b] > 1:
+                th = theta[j] if val_used[j] == 0 else theta[j] + chir[j] * bond_angle
+                if math.cos(th) * (-ux[k]) + math.sin(th) * (-uy[k]) < cos_cone:
+                    ok = False
+            if not ok:
+                continue
         dvx = v[i, 0] - v[j, 0]
         dvy = v[i, 1] - v[j, 1]
         thresh = Eact[a, b]
@@ -395,6 +506,15 @@ def _bond_formation(x, v, sp, e, pi, pj, ux, uy, dr, bi, bj, act, ages,
         bonded[j, i] = True
         val_used[i] += 1
         val_used[j] += 1
+        if dir_on:
+            # theta = direcao da ligacao RECEM-FORMADA. Gravar aqui (e nao
+            # recomputar do grafo a cada passo) da' um eixo estavel: os indices
+            # de ligacao mudam na compactacao, e re-ancorar fazia theta virar.
+            th_i = math.atan2(uy[k], ux[k])
+            theta[i] = th_i
+            theta[j] = th_i + math.pi
+            if theta[j] > math.pi:
+                theta[j] -= 2.0 * math.pi
         e[i] -= energy_cost
         e[j] -= energy_cost
         n_bonds += 1
@@ -641,6 +761,12 @@ class Universe:
         self.pdr = np.zeros(0)
         self.gx = np.zeros(n)
         self.gy = np.zeros(n)
+        # orientacao direcional (valencia com angulo) -- opt-in via dir_valence
+        self.theta = np.zeros(n)
+        self.om = np.zeros(n)
+        # quiralidade fixa (+-1) por particula: define para que lado a cadeia
+        # encurva a cada ligacao; sem isso a curvatura se cancela ao longo do corpo
+        self.chir = np.zeros(n)
 
     def reset(self, seed: int) -> None:
         self._alloc()
@@ -650,6 +776,10 @@ class Universe:
         self.act[:] = False
         self.bonded[:] = False
         self.val_used[:] = 0
+        self.theta[:] = self.phi
+        self.om[:] = 0.0
+        rs = np.random.default_rng(int(seed) & 0x7FFFFFFF)
+        self.chir[:] = np.where(rs.random(self.cfg.N) < 0.5, -1.0, 1.0)
         self.G[:] = 0.0
         self.step_idx = 0
         self.power_window = 0.0
@@ -694,7 +824,13 @@ class Universe:
             self.x, self.v, self.sp, self.e, self.pi, self.pj, self.pux,
             self.puy, self.pdr, self.bi, self.bj, self.act, self.ages,
             self.n_bonds, self.cap, self.bonded, self.val_used, c.V, c.Eact,
-            c.rbind, c.form_prob, c.bond_energy_cost, self.cat_n)
+            c.rbind, c.form_prob, c.bond_energy_cost, self.cat_n,
+            self.theta, self.chir, c.bond_angle, c.cos_cone,
+            c.dir_valence > 0)
+        if c.dir_valence > 0:
+            _bond_torque(self.x, c.L, self.sp, self.bi, self.bj, self.act,
+                         self.n_bonds, self.theta, self.om, c.dir_valence,
+                         c.gamma_rot, c.T_bath, DT, True)
         if self.n_bonds > cap_threshold(self.cap):
             self._compact_bonds()
         # quimiotaxia: precisa do gradiente ANTES de integrar
