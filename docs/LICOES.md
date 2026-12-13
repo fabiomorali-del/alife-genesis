@@ -196,7 +196,7 @@ de outro estimador com outro número de bins é viés disfarçado de medida.
 
 ---
 
-## L16. Caos impõe teto a qualquer teste de perturbação: λ = 0.059/passo
+## L16. Caos impõe teto a qualquer teste de perturbação: λ ≈ 0.10/passo
 
 Antes de rodar qualquer ablação, medi o horizonte de predizibilidade. Duas
 tentativas anteriores de "ablação do indivíduo" (forçar a trajetória de uma
@@ -204,32 +204,44 @@ partícula e ver se o coletivo sente) falharam do mesmo jeito: dano saturado em
 ~0.2–0.46 numa caixa de L=1.0, **tanto forcando uma partícula conectada quanto
 uma isolada** (razões 1.12 e 0.62–1.04, com n=2–3 partículas — ruído).
 
-**Medição** (`probe_lyapunov.py`, perturbação ε na posição de uma partícula,
-três escalas):
+### O valor corrigido (a primeira medição estava errada)
+
+A primeira passagem deu λ = 0.059/passo, mas a janela de ajuste era `eps < d <
+0.05·L` — larga demais, misturando a fase exponencial com a pré-saturação. Medido
+de novo com janelas comparáveis, na **mesma execução**:
 
 ```
-     eps    lambda   T_p(teor)  T_p(medido)  pontos
-   1e-06    +0.059      223.9        254.0       69
-   1e-04    +0.059      145.2        261.0       69
-   1e-02    +0.033      118.4        263.0       47
+metrica de divergencia   janela <0.02L   janela <0.25L
+mean_norm                   +0.1028         +0.0345
+rms                         +0.1115         +0.0346
+max                         +0.2075         +0.0426
 ```
 
-**λ = 0.059/passo**, estável entre escalas de ε (o que confirma caos
-determinístico e não ruído numérico). Tempo de Lyapunov **1/λ = 17 passos**.
-Horizonte de predizibilidade **~145–260 passos**.
+**λ = 0.10–0.11/passo** na fase exponencial limpa (até 2% da caixa). `mean_norm`
+e `rms` concordam (0.1028 vs 0.1115), o que mostra que a divergência é
+homogênea entre partículas e não dominada por poucos pontos extremos (`max` dá
+0.2075, ~2× maior, como se espera de uma cauda). Tempo de Lyapunov **1/λ ≈ 10
+passos**. Horizonte de predizibilidade até 2% da caixa: **~50–60 passos**.
 
-**Consequência de método:** qualquer teste de perturbação/ablação deve (a)
-durar **pouco menos que ~145 passos** e (b) medir o dano **antes** da saturação.
-As duas tentativas anteriores rodaram 300 e 400 passos — 2–3× além do horizonte.
-Depois da saturação, `<|dx|> → L/2` para *qualquer* causa e a métrica perde todo
-o poder discriminativo.
+**Consequência de método:** qualquer teste de perturbação/ablação deve durar
+**≤ ~60 passos** e medir o dano **antes** da saturação. As tentativas anteriores
+rodaram 300 e 400 passos — 5–8× além do horizonte. Depois da saturação,
+`<|dx|> → L/2` para *qualquer* causa e a métrica perde todo o poder
+discriminativo.
+
+**Regra sobre janelas de ajuste:** o expoente de Lyapunov depende da janela, e
+reportá-lo sem dizer a janela é reportar um número sem significado. Sempre fitar
+em `d << L`, documentar os limites, e checar duas métricas de divergência
+(mean e rms) — se divergirem, a amostra é heterogênea e o expoente único é
+ficção.
 
 **Segunda lição, mais sutil:** forçar a posição de uma partícula **a cada passo**
 não é perturbação — é injeção contínua de energia. Mesmo com 40 passos e
 δ=0.005, o controle (não-ligadas) já saía em 0.28. A perturbação válida é
 **one-shot**: deslocar uma vez e observar a taxa de crescimento.
 
-**Código:** `probe_lyapunov.py`, `probe_ablacao.py`, `probe_ablacao2.py`.
+**Código:** `probe_lyapunov.py`, `probe_ablacao.py`, `probe_ablacao2.py`,
+`probe_ablacao3.py`.
 
 ---
 
@@ -284,6 +296,76 @@ detectar, e não uma estimativa livre. Achado indicativo, **não confirmado**:
 precisa de bins adaptativos ou estimador contínuo antes de virar resultado.
 
 **Código:** `probe_heuristicas.py`.
+
+---
+
+## L19. A lei de força tem componente coletiva — mas só 15% do que a lei de par explica
+
+H3 refeito com bins de **largura fixa em log10|F|** (a v1 usava quartis e travava
+`H` no teto por construção — ver L18). Amostras: 599.989 partículas-passo.
+
+```
+H(F) global        = 2.54464 bits   (teto com 8 bins = 3.00000; 84,8% do teto)
+H(F | corpo)       = 2.51499 bits   → redução +0.02966 bits (1,2%)
+H(F | r)           = 2.34418 bits   → redução +0.20046 bits (7,9%)
+corpo explica 14,8% do que r explica
+```
+
+E a mediana de |F| cresce **monotonicamente** com o tamanho do corpo:
+
+```
+classe              n        mediana|F|   IQR        mediana r
+isolada(1)      372949       1.036      1.172       0.01335
+par/quatro       65956       1.228      1.188       0.01332
+medio(5-11)      89081       1.317      1.217       0.01259
+grande(>=12)     72003       1.459      1.349       0.01142
+```
+
+Razão maior/menor corpo = **1.41×**; se a física fosse só de par `F(r)`, seria
+1.0×.
+
+**Mas o controle é decisivo e limita a conclusão:** `r` médio também cai com o
+tamanho do corpo (0.01335 → 0.01142), então parte da força maior é apenas
+proximidade. O condicionamento mostra o tamanho do efeito residual: **14,8% do
+poder explicativo de `r`**. Existe lei coletiva, e ela é pequena.
+
+**Regra:** ordenar uma grandeza por um atributo não prova que o atributo a causa;
+a grandeza pode estar correlacionada com um terceiro fator (aqui, `r`). Sempre
+condicionar no fator concorrente e reportar a fração explicada.
+
+**Código:** `probe_forca_v2.py`.
+
+---
+
+## L20. O caos é a mesma coisa para todos: perturbar um membro não acelera nada
+
+Ablação one-shot feita corretamente (perturbação ε=1e-6 **uma vez**, 60 passos,
+dentro do horizonte de ~93 medido na L16, 10 repetições por regime):
+
+```
+             lambda      desvio     divergência final
+corpo        +0.1115    +-0.0012   vizinhos 3.25e-02 / resto 4.03e-02
+isolada      +0.1115    +-0.0009   (sem vizinhos)
+razão = 1.00
+```
+
+**λ é idêntico** entre perturbar uma partícula dentro de um corpo (componente ≥ 4)
+e uma partícula isolada. Diferença na 4ª decimal, dentro do desvio padrão. E dentro
+do caso "corpo", a divergência final nos vizinhos de grafo (3.25e-02) é **menor**
+que no resto do sistema (4.03e-02) — o corpo não conduz preferencialmente.
+
+**Interpretação:** nestas condições, o caos amplifica qualquer perturbação na
+mesma taxa, independente da topologia. A rede de ligações não é um canal de
+transmissão de informação distinguível do banho térmico. Isso é coerente com a
+L19: se a lei coletiva responde por só 15% do que a lei de par explica, não há
+força suficiente para alterar a taxa de separação.
+
+**Nota:** este teste NÃO descarta emergência. Descarta que ela apareça como
+**amplificação de perturbação**. Se a organização importasse, teria de se
+manifestar em outra assinatura — persistência de padrão, não sensibilidade a
+perturbação.
+
+**Código:** `probe_ablacao3.py`.
 
 ---
 

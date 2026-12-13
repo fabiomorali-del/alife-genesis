@@ -65,10 +65,20 @@ def divergence(cfg, steps, eps, burn=800, perturb_idx=None):
     return np.array(out), perturb_idx
 
 
-def lyapunov(d, eps, steps_per_unit=None):
-    """Expoente de Lyapunov pela inclinacao de ln(d) vs t na fase exponencial."""
-    m = (d > eps) & (d > 0) & (d < 0.05)    # regime exponencial, antes de saturar
-    if m.sum() < 12:
+def lyapunov(d, eps, hi_frac=0.02, L=1.0):
+    """Expoente de Lyapunov em ln(d) vs t, na janela exponencial.
+
+    A JANELA IMPORTA. Medido na mesma execucao (seed 3):
+        janela <0.02L -> 0.1028   (mean_norm) / 0.1115 (rms)
+        janela <0.25L -> 0.0345   (mean_norm) / 0.0346 (rms)
+    Fitar frouxo (hi=0.05L, como na primeira versao) mistura a fase exponencial
+    com a pre-saturacao e devolve 0.059 -- numero sem significado.
+
+    Regra: fitar em d << L e SEMPRE reportar a janela usada.
+    """
+    hi = hi_frac * L
+    m = (d > eps * 10) & (d > 0) & (d < hi)
+    if m.sum() < 8:
         return float("nan"), 0
     t = np.nonzero(m)[0].astype(float)
     y = np.log(d[m])
@@ -97,9 +107,8 @@ def main():
           f"{'passos usados':>13s}")
     for eps in (1e-6, 1e-4, 1e-2):
         d, idx = divergence(cfg, args.steps, eps, args.burn)
-        lam, npts = lyapunov(d, eps)
-        # horizonte teorico: tempo para chegar a L/2
-        tp_theory = (np.log(0.5 * L / eps) / lam) if (lam and lam > 0) else np.nan
+        lam, npts = lyapunov(d, eps, hi_frac=0.02, L=L)
+        tp_theory = (np.log(0.02 * L / eps) / lam) if (lam and lam > 0) else np.nan
         # horizonte medido: primeiro instante em que d > L/4
         hit = np.nonzero(d > 0.25 * L)[0]
         tp_meas = float(hit[0]) if hit.size else np.nan
