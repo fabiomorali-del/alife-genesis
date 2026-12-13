@@ -193,3 +193,114 @@ que passa o gate é justamente o que mais **destrói** agregação (maior 28→1
 de outro estimador com outro número de bins é viés disfarçado de medida.
 
 **Código:** `genesis_v1.py` — `mutual_info_conditional`, `local_density`.
+
+---
+
+## L16. Caos impõe teto a qualquer teste de perturbação: λ = 0.059/passo
+
+Antes de rodar qualquer ablação, medi o horizonte de predizibilidade. Duas
+tentativas anteriores de "ablação do indivíduo" (forçar a trajetória de uma
+partícula e ver se o coletivo sente) falharam do mesmo jeito: dano saturado em
+~0.2–0.46 numa caixa de L=1.0, **tanto forcando uma partícula conectada quanto
+uma isolada** (razões 1.12 e 0.62–1.04, com n=2–3 partículas — ruído).
+
+**Medição** (`probe_lyapunov.py`, perturbação ε na posição de uma partícula,
+três escalas):
+
+```
+     eps    lambda   T_p(teor)  T_p(medido)  pontos
+   1e-06    +0.059      223.9        254.0       69
+   1e-04    +0.059      145.2        261.0       69
+   1e-02    +0.033      118.4        263.0       47
+```
+
+**λ = 0.059/passo**, estável entre escalas de ε (o que confirma caos
+determinístico e não ruído numérico). Tempo de Lyapunov **1/λ = 17 passos**.
+Horizonte de predizibilidade **~145–260 passos**.
+
+**Consequência de método:** qualquer teste de perturbação/ablação deve (a)
+durar **pouco menos que ~145 passos** e (b) medir o dano **antes** da saturação.
+As duas tentativas anteriores rodaram 300 e 400 passos — 2–3× além do horizonte.
+Depois da saturação, `<|dx|> → L/2` para *qualquer* causa e a métrica perde todo
+o poder discriminativo.
+
+**Segunda lição, mais sutil:** forçar a posição de uma partícula **a cada passo**
+não é perturbação — é injeção contínua de energia. Mesmo com 40 passos e
+δ=0.005, o controle (não-ligadas) já saía em 0.28. A perturbação válida é
+**one-shot**: deslocar uma vez e observar a taxa de crescimento.
+
+**Código:** `probe_lyapunov.py`, `probe_ablacao.py`, `probe_ablacao2.py`.
+
+---
+
+## L17. Duas heurísticas novas que sobreviveram ao controle
+
+### H1 — Índice de Causalidade Ascendente (ICA)
+
+`ICA(τ) = I(estrutura(t) ; |v(t+τ)|) − I(|v(t)| ; estrutura(t+τ))`
+
+Lê-se: o tamanho do componente em que a partícula está prediz a velocidade
+futura dela melhor do que a velocidade prediz o tamanho futuro? Se sim, o
+coletivo governa o indivíduo — seta causal apontando **para cima**.
+
+Medido (seed 3, 700 passos, MI discreta em tercis):
+
+```
+  lag   asc       desc      ICA
+    1   0.01261   0.01247   +0.00015
+    2   0.01265   0.01240   +0.00025
+    5   0.01280   0.01238   +0.00042
+   10   0.01293   0.01247   +0.00047
+   20   0.01324   0.01270   +0.00054
+```
+
+**Controles:**
+- gás puro (sem química): ICA = 0.00000 em todos os lags — **vácuo**, sem
+  variância de `csz` para correlacionar (a armadilha da L13).
+- ligações efêmeras (`form_prob=1`, `Ebond=0`, `rbreak=0.07` — liga e quebra
+  sempre, nenhum corpo persiste): ICA = **+0.00003 a ±0.00005**, plano, sem
+  tendência com o lag.
+
+**Real vs controle: 18×.** O ICA é monotônico no lag como previsto, e o controle
+não-vácuo é plano. É a primeira métrica que invento e que **distingue corpo de
+não-corpo** sem medir um termo que eu escrevi.
+
+### H3 — Lei de força coletiva
+
+`H(força) − H(força | classe de tamanho do componente)`, com a força quantizada
+em quartis. Pergunta: saber em que tipo de corpo a partícula está muda a
+distribuição da força sobre ela?
+
+```
+H(forca)                  = 2.00000 bits
+H(forca | comp)           = 1.96749 bits
+reducao de incerteza      = +0.03251 bits
+```
+
+`H(força)` saturou em exatamente 2.000 = log2(4) porque a quantização em quartis
+força bins uniformes — **a entropia está no teto por construção, não por
+medida**. O número +0.0325 é, portanto, o máximo que essa quantização permite
+detectar, e não uma estimativa livre. Achado indicativo, **não confirmado**:
+precisa de bins adaptativos ou estimador contínuo antes de virar resultado.
+
+**Código:** `probe_heuristicas.py`.
+
+---
+
+## L18. Controle por vácuo é o erro que mais repeti
+
+Três vezes nesta rodada declarei um controle "limpo" que não testava nada:
+
+1. **L13:** gás e cristal com `form_prob=0` davam IAT=0 por *ausência de
+   ligações*, não por congelamento.
+2. **L17/H1:** gás puro dá ICA=0.00000 porque sem ligações `csz` é constante 1 —
+   não há variância, então a MI é zero por tautologia, não por ausência de
+   causa ascendente.
+3. **L17/H3:** `H(força)` = 2.00000 bits é exatamente `log2(4)`: a quantização em
+   quartis impõe bins uniformes e trava a entropia no teto.
+
+**Regra:** antes de aceitar que um controle "deu zero", verificar que o
+**mecanismo medido estava ativo** nele. Um controle cujo numerador e denominador
+são ambos degenerados não separa nada. O controle válido para o ICA foi o de
+**ligações efêmeras**: liga e quebra sempre, então `csz` varia (mecanismo ativo)
+mas nenhum corpo persiste (fenômeno ausente).
