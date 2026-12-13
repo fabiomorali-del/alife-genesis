@@ -166,6 +166,10 @@ class CosmologyConfig:
         # E' a peca que a L28 provou faltar: sem ela o campo reabastece o
         # interior em ~D*dt e nenhum anel pode separar dentro de fora.
         self.k_bar = 0.0
+        # Bloqueia o campo (e computa a parede) sem barreira de difusao.
+        # Existe como CONTROLE: sem ele, k_bar=0 nao gera wall[] e nao ha'
+        # baseline para o salto de concentracao na parede.
+        self.wall_probe = False
         self.seed = 1
 
         for k, v in over.items():
@@ -197,7 +201,7 @@ class CosmologyConfig:
                 "cons_rate", "rbind", "rbreak", "form_prob", "bond_energy_cost",
                 "W", "H", "C", "D", "decay", "emit_rate", "phi_kappa",
                 "f_active", "chi", "ica_window", "k_bend", "bond_angle",
-                "bend_cap", "k_wall", "r_wall", "k_bar", "seed")
+                "bend_cap", "k_wall", "r_wall", "k_bar", "wall_probe", "seed")
 
     def to_dict(self) -> dict:
         d = {n: getattr(self, n) for n in self._SCALARS}
@@ -1055,7 +1059,7 @@ class Universe:
                        SENSOR_SP, c.phi_kappa, c.cons_mult)
         dx2 = (c.L / c.W) ** 2
         nsub = max(1, int(math.ceil(c.D * DT / (0.2 * dx2))))
-        if c.k_bar > 0.0:
+        if c.k_bar > 0.0 or c.wall_probe:
             self.wall[:] = 0.0
             _wall_density(self.wall, c.W, c.H, c.C, self.bi, self.bj,
                           self.act, self.x, self.n_bonds, c.L, c.r_wall)

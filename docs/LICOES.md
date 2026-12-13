@@ -1345,3 +1345,84 @@ tamanho do anel ->     ??              (L31, proximo)
 O elo nao medido é o ultimo: se aneis maiores dao medidas estaveis, o
 mecanismo que já funciona passa a ser demonstrável. Se não derem, o problema
 é que o motor não produz aneis grandes, e aí a L26 (eficiencia) volta.
+
+---
+
+## L32. Metrica local funciona (sd 50x menor) e derruba o `k_bar` de vez
+
+A L31 terminou com t=-0.65 e sd=0.48 na métrica de **volume**. Diagnóstico: a
+média do interior inteiro é o estimador errado para um campo heterogêneo.
+
+### A métrica nova: salto de concentração na parede
+
+Assinatura física de membrana semipermeável não é "interior diferente" — é
+**descontinuidade no perfil do campo através da barreira**. Medida local:
+
+```
+para cada célula de parede, compara o nutriente 2 células de cada lado
+ao longo de x e y; toma o maior salto; reporta a mediana sobre as paredes
+```
+
+Resultado da estabilidade:
+
+```
+métrica de VOLUME (L31):    sd entre seeds = 0.48
+métrica LOCAL (salto):      sd entre seeds = 0.0053 a 0.0109
+```
+
+**Variância 50x menor.** A métrica local é a ferramenta certa.
+
+### E ela derruba o k_bar
+
+```
+k_bar=0.00 cons=1.0: 0.3461 +- 0.0109  (n=6)
+k_bar=0.99 cons=1.0: 0.3493 +- 0.0089  (n=6)
+  diferenca +0.0032   se 0.0058   t = +0.56
+```
+
+**t=+0.56.** A barreira de difusão não produz salto nenhum. Com a métrica de
+alta precisão, o efeito que a métrica ruidosa sugeria (L30, "k_bar agrava")
+**desaparece**. Ele nunca existiu — era o ruído do estimador de volume.
+
+### Mas o reator produz salto, e isso passou
+
+```
+cons=1.0 (uniforme):   0.3461 +- 0.0109
+cons=0.3 (reator):     0.3068 +- 0.0053
+  diferenca 0.0393   se ~0.006   t ~ 6
+```
+
+A **diferença de afinidade de consumo** cria descontinuidade no campo na
+parede. Não é a barreira que separa — é o **consumo diferencial**.
+
+### Por que isso é fisicamente coerente
+
+`k_bar` reduz a difusão mas o campo é quase estático (nutriente injetado e
+consumido em equilíbrio). Reduzir `D` num meio onde o transporte já é limitado
+por reação muda pouco o perfil. Já o consumo diferencial **muda a taxa de
+reação** de um lado vs outro — e é isso que cria gradiente estacionário.
+
+Membrana em biologia funciona assim: não é parede impermeável, é **bomba e
+canal** — transporte ativo que mantém gradiente consumindo energia. A metáfora
+de "parede" estava errada desde a L27.
+
+### Terceiro bug da série (o controle que não existia)
+
+O braço `k_bar=0.0` do probe anterior retornou **"sem dados"**: o motor só
+computava `wall[]` quando `k_bar > 0`. Ou seja, eu comparava "com parede"
+contra "sem parede computada" — não contra "parede presente e não bloqueante".
+Criado `wall_probe` para separar as duas coisas.
+
+Padrão que se repete no projeto (3 vezes em duas lições): **o controle estava
+ausente ou quebrado, não o efeito.** L18 (teste vácuo), L29 (act não testado),
+L32 (wall não computada).
+
+### Reordenamento do programa
+
+```
+ERRADO: anel -> parede -> bloqueio de difusao -> interior distinto
+CERTO:  anel -> consumo diferencial -> gradiente estacionario -> interior distinto
+```
+
+`k_bar` fica no motor como opção desligada (`0.0`), documentado como refutado.
+A frente agora é **consumo diferencial**, e a métrica é o salto local (sd 0.005).
