@@ -1426,3 +1426,68 @@ CERTO:  anel -> consumo diferencial -> gradiente estacionario -> interior distin
 
 `k_bar` fica no motor como opção desligada (`0.0`), documentado como refutado.
 A frente agora é **consumo diferencial**, e a métrica é o salto local (sd 0.005).
+
+---
+
+## L33. PRIMEIRO resultado solido do bloqueio: dose-resposta de afinidade
+
+Com a metrica local da L32 (sd 0.005-0.011), a varredura de afinidade de
+consumo do lipidio produz **dose-resposta monotonica com todos os pontos
+significativos**. E' o primeiro efeito deste programa que sobrevive a tudo:
+nulo, variancia entre seeds e controle.
+
+```
+cons_lip   salto_norm    sd      paredes   t vs 1.0
+   1.0       0.3461    0.0109      2918       --
+   0.6       0.3232    0.0058      2946      -4.52
+   0.3       0.3068    0.0053      2836      -7.90
+   0.1       0.3051    0.0116      1722      -6.31
+   0.0       0.2895    0.0105      1584      -9.12
+```
+
+5 doses, ordem perfeita, n=6 seeds cada, t ate -9.12. **A afinidade de consumo
+do lipidio controla a descontinuidade do campo na parede.**
+
+### O que isso significa e o que nao significa
+
+SIGNIFICA: existe um mecanismo no motor que cria gradiente de nutriente
+atraves da cadeia lipidica, e ele e' **controlavel e monotonico**. Nao e' ruido,
+nao e' artefato de estimador, nao depende de barreira de difusao.
+
+NAO SIGNIFICA: que existe membrana. O salto existe porque a cadeia lipidica
+consome menos que o meio -- entao **o lado da cadeia fica mais rico em nutriente
+que o meio ao redor**, nao o interior mais pobre. Isso e' uma assinatura de
+transporte, nao de compartimento fechado.
+
+### A distincao que faltava formular
+
+```
+salto na parede      = a cadeia e' diferente do meio     (MEDIDO, L33)
+interior distinto    = o volume cercado e' diferente     (NAO MEDIDO)
+```
+
+O L33 mede o primeiro. O segundo exige que a cadeia **cerque** de fato: e' a
+diferenca entre uma parede e um anel fechado com interior grande. E o anel
+continua pequeno (5-20 nos).
+
+### Ordem correta do programa, agora com um elo medido
+
+```
+1. vida da ligacao -> aneis fecham          (L23)  ACEITO
+2. k_bend          -> aneis tensos          (L27)  ACEITO (18x)
+3. afinidade       -> salto na parede       (L33)  ACEITO (t=-9.12)
+4. anel grande     -> interior distinto     (?)    NAO MEDIDO
+```
+
+Tres elos aceitos, um pendente. O elo 4 depende de **tamanho do anel**, e o
+tamanho e' limitado pelo numero de lipidios ligados (300 no universo). A conta
+da L26: com l0=0.045, um anel de 18 nos cerca 5% da caixa. Entao 18 nos
+**basta** geometricamente -- o problema nunca foi lei de escala, era o anel
+amassado, que a curvatura resolveu.
+
+### Nota de metodo: por que esta varredura funcionou
+
+As anteriores falharam por estimador (volume, sd 0.48) nao por ausencia de
+efeito. Com a metrica certa, **um efeito que sempre esteve la' aparece com
+t=-9**. Isso e' a licao central do projeto: **antes de concluir que um
+mecanismo nao funciona, provar que a metrica tem precisao para ve-lo.**
