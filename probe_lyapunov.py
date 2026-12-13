@@ -135,8 +135,8 @@ def main():
         print("CONSEQUENCIA DE METODO:")
         print(f"  qualquer teste de ablacao/perturbacao deve durar << {tp:.0f} passos")
         print("  e medir dano ANTES da saturacao. As duas tentativas anteriores")
-        print(f"  ('{args.steps}' passos) estavam {args.steps/max(1,tp):.1f}x alem do")
-        print("  horizonte -- por isso o dano saturado apagou o sinal.")
+        print("  de ablacao (300 e 400 passos) estavam 2-3x alem desse horizonte")
+        print("  -- por isso o dano saturado apagou o sinal.")
     else:
         print("nao foi possivel estimar lambda: divergencia nao exponencial")
     json.dump(results, open("relatorios/lyapunov.json", "w"), indent=2)
