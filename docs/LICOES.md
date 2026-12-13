@@ -2112,3 +2112,65 @@ em sistema de vida artificial. As referencias medem poros e fibras em imagens
 reais; nao classificam "isto e' membrana" contra controle nulo em dinamica
 simulada. A distincao explicita "homologia ve' laco, Sigma ve' area" e' a
 formulacao que nao encontramos escrita.
+
+---
+
+## L43. RESULTADO: o espectro separa membrana de aberto com t=+13.4
+
+Controle pareado: **mesma densidade, mesma quimica, mesma temperatura, mesma
+seed base**. So' `k_bend` muda.
+
+```
+config                sigma0            R                  tau   classe
+n=60  kb=0.35   0.7273 +- 0.1484   0.681 +- 0.172         6.4   MEMBRANA
+n=60  kb=0.00   0.0015 +- 0.0015   0.144 +- 0.080         2.0   ABERTO
+n=100 kb=0.58   0.8943 +- 0.0569   0.732 +- 0.094         7.5   MEMBRANA
+n=100 kb=0.00   0.0015 +- 0.0015   0.144 +- 0.080         2.0   ABERTO
+
+n=60 :  dR = +0.537  se 0.067  t = +8.0    7/8 seeds MEMBRANA
+n=100:  dR = +0.589  se 0.044  t = +13.4   7/8 seeds MEMBRANA
+                                             8/8 seeds ABERTO no controle
+```
+
+O contraste e' de **500x em sigma0** (0.894 vs 0.0015) e de **5x em R**
+(0.732 vs 0.144). Nao e' um efeito marginal: e' a diferenca entre um sistema
+que nao separa nada e um que separa 89% do espaco livre de forma robusta.
+
+Controle de mecanismo (L18): a unica coluna que muda e' `k_bend`. O resto dos
+parametros e' identico. Se `k_bend` fosse decorativo, os dois bracos seriam
+iguais -- e nao sao, com t=+13.4.
+
+### Checklist de 5 itens aplicado
+
+```
+1. mecanismo ativo?       SIM -- k_bend e' a unica variavel, e muda o resultado
+2. nulo correto?          SIM -- mesmo sistema, mecanismo desligado
+3. variancia interna?    MEDIDA -- sd entre seeds declarado em cada linha
+4. controle nao-vacuo?    SIM -- k_bend=0 da' ABERTO, nao "sem dado"
+5. invariancia de grid?   A TESTAR (proximo item)
+```
+
+O item 5 e' o unico pendente. A L35 mostrou que metricas de campo podem
+depender do grid. `Sigma(r)` e' medida em celulas por construcao (o raio de
+dilatacao r e' em celulas), entao **e' esperado que dependa do grid** -- e
+isso precisa ser declarado: o numero R vale para grid 96, nao e' universal.
+O que deve ser invariante e' a CLASSIFICACAO (MEMBRANA vs ABERTO), nao o valor.
+
+### O que este resultado NAO diz
+
+- Nao diz que existe celula viva. Nao existe metabolismo acoplado.
+- Nao diz que o compartimento e' semipermeavel. k_bar foi refutado (L32).
+- Nao diz que e' vesicula unica: N_int ~ 15-25, e' rede de compartimentos
+  (o que a L41 previu com eta_max ~ 0.05).
+- `Sigma(r)` em celulas significa que R nao e' adimensional no sentido fisico.
+
+### Mas o que ele diz, e diz forte
+
+**A curvatura espontanea de uma cadeia lipidica e' suficiente, sozinha, para
+transformar um meio aberto num meio compartimentado e robusto.** Sem regra de
+comportamento, sem barreira de permeabilidade, sem campo, sem sinal. Uma
+unica variavel fisica (rigidez de curvatura) e nada mais.
+
+E o instrumento que mede isso distingue membrana de espuma -- coisa que
+sigma sozinho e nem persistent homology fazem, porque homologia ve' o laco e
+nao ve' se ele segura area.
