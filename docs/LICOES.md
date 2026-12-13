@@ -1622,3 +1622,65 @@ Isso deveria ter sido feito na L27 (eficiencia do anel), na L28 (TVD) e na L33
 
 O item 5 e' o que faltava desde a L27. Sem ele, 3 das 8 licoes do bloqueio
 "membrana" foram concluidas com numeros que nao sobrevivem ao refinamento.
+
+---
+
+## L36. Auditoria de grid: 1 metrica sobrevive, 1 nao
+
+Apliquei o item 5 do checklist (invariancia de grid) as tres metricas que
+sustentam conclusoes do bloqueio.
+
+```
+metrica                     W=64    W=96    W=192   razao   veredito
+eficiencia do anel (L27)    0.668   0.722   0.785   1.17    INVARIANTE
+salto na parede (L33)        --     0.358   0.107   3.33    DEPENDE DE GRID
+k_bar efeito (L30/L32)       --     +0.010  +0.002   5.0    DEPENDE DE GRID
+```
+
+### Por que a eficiencia sobrevive
+
+Ela e' `area_medida / area_de_anel_regular`, calculada sobre o **grafo de
+ligacoes** (vertices e arestas), nao sobre o grid do campo. O grid so' afeta a
+difusao; a geometria do polimero e' independente. Por isso a razao e' 1.17 com
+sd entre seeds de 0.5-0.8.
+
+Isso valida a L27: **eficiencia 0.164 -> 2.976 com k_bend** e' uma comparacao
+no mesmo grid, e a metrica e' invariante, entao o resultado sobrevive.
+
+### Por que o salto nao sobrevive
+
+Ele e' medido a "2 celulas de distancia". Com W=96, 2 celulas = 0.021 unidades;
+com W=192, = 0.010. Metade da distancia, metade do gradiente. A metrica mede
+**distancia em celulas**, nao em unidades fisicas.
+
+Correcao correta (se o salto for retomado): medir em distancia fisica fixa,
+interpolando o campo, nao em numero de celulas.
+
+### Balanco final do bloqueio "membrana"
+
+```
+                         metrica valida?   resultado
+L23 vida -> aneis        sim (exata)       ACEITO, Spearman +1.000
+L27 curvatura -> tensao  SIM (invariante)  ACEITO, 18x
+L33 afinidade -> salto   magnitude NAO     direcao valida a W fixo
+L28-L32 parede -> interior  --             REFUTADO (todas as formas)
+```
+
+Duas licoes aceitas com metrica auditada, uma com direcao mas magnitude
+invalida, e o compartimento segue nao demonstrado.
+
+### O que aprendi sobre "quebrar tetos", consolidado
+
+Nesta rodada de 8 licoes (L29-L36) nada foi quebrado por forca. O que
+aconteceu, em ordem:
+
+1. um teto (L29) era **bug** -- corrigiu-se uma linha
+2. um mecanismo (L32) parecia funcionar por **ruido de estimador** -- metrica
+   melhor o refutou (t=+0.56)
+3. um resultado (L33) apareceu quando a metrica ganhou precisao (t=-9.12)
+4. esse resultado (L35) tinha **magnitude invalida** por dependencia de grid
+5. a auditoria (L36) mostrou que so' uma das metricas e' confiavel
+
+Padrao: 3 dos 8 resultados eram artefato do instrumento, nao do universo.
+A tecnica que mais rendeu foi **auditar o proprio medidor**, nao aumentar o
+parametro.
