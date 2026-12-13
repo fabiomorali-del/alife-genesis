@@ -1684,3 +1684,88 @@ aconteceu, em ordem:
 Padrao: 3 dos 8 resultados eram artefato do instrumento, nao do universo.
 A tecnica que mais rendeu foi **auditar o proprio medidor**, nao aumentar o
 parametro.
+
+---
+
+## L37. O teto do anel e' ESTRUTURAL: materia nao resolve, e curvatura trade off
+
+A L34 mandou medir a distribuicao do tamanho do anel. Feito, duas frentes.
+
+### Frente 1: mais materia nao aumenta o anel
+
+Lipidios de 150 a 900 (N=1500 fixo), 3 seeds cada, `l0=0.045`:
+
+```
+ n_lip  lig   ciclos  max_nos   sd
+   150   447    19.0     16.0   4.4
+   300   606    20.3     21.7   8.1
+   450   752    22.7     26.0  10.8
+   600   901    16.7     22.3   6.7
+   750  1054    24.0     28.7   6.0
+   900  1215    24.0     23.0   6.2
+```
+
+Ligações triplicam (447 -> 1215), o maior anel **nao cresce** (16 -> 23, com
+sd 6-11). E o numero de ciclos fica travado em ~20 enquanto as ligacoes sobem
+2.7x. Mais materia vira **cadeia longa ramificada**, nao anel maior. `med_nos`
+fica em 3-5: os ciclos sao triangulos acidentais.
+
+**O teto do anel pequeno NAO e' quantidade de materia.**
+
+### Frente 2: curvatura faz trade-off, nao resolve
+
+```
+k_bend  beta   max_nos         leitura
+ 0.00   120    22.7 +- 8.1     anel grande, amassado
+ 0.15   120    12.7 +- 2.1     tenso, menor
+ 0.50   120     7.7 +- 1.5     mais tenso, menor ainda
+ 1.50   120     2.0 +- 1.7     colapsa
+ 0.50    90     6.3 +- 1.5     angulo agudo nao ajuda
+ 1.50    90     1.3 +- 2.3     colapsa
+```
+
+**Tenso e grande sao antagonistas no mesmo parametro.** `k_bend` sobe a
+eficiencia (L27) e derruba o tamanho. Nao ha' valor que de' os dois.
+
+### Frente 3: l0 x k_bend mirando area
+
+Area cercada e' `n*l0^2/(4*tan(pi/n)) * eficiencia` -- tres fatores, e cada
+parametro mexe em dois ao mesmo tempo:
+
+```
+ l0    k_bend  nos   area      efic   %caixa
+0.045   0.10   24.5  0.0156    0.21   1.56
+0.060   0.00   15.0  0.0104    0.41   1.04
+0.075   0.10   18.5  0.0173    0.14   1.73
+```
+
+Melhor caso medido: **2.61% da caixa** (`l0=0.045`, `k_bend=0.10`, anel 21 nos).
+Contra os 0.39% do inicio e' 6.7x melhor, mas ainda **1.9x abaixo de 5%**.
+
+### Por que isso e' um teto estrutural e nao um parametro mal ajustado
+
+Tres razoes acumuladas, todas medidas:
+
+1. **Materia nao ajuda** (frente 1): 2.7x mais ligacoes, mesmo anel.
+2. **Curvatura troca, nao soma** (frente 2): eficiencia e tamanho se cancelam.
+3. **Ciclo e' triangular** (`med_nos` 3-5): o que se forma sao triangulos
+   acidentais dentro de cadeias ramificadas, nao aneis de contorno.
+
+O motivo fisico: com valencia 2 e atracao isotropica, a cadeia e' um
+**caminho aleatorio**. Para o caminho aleatorio fechar um laco de n passos ha'
+uma probabilidade que cai com n; os lacos que aparecem sao os curtos. Isso e'
+propriedade de caminhada aleatoria em 2D, nao falta de ajuste.
+
+### O que quebraria este teto (e ainda nao foi tentado)
+
+Nao e' materia, nao e' `k_bend`, nao e' `l0`. E' **fazer a cadeia nao ser
+caminho aleatorio**: dar ao lipidio uma direcao preferida que persiste ao longo
+de varios sitios (nem isotropico, nem angulo fixo por sitio -- uma memoria
+direcional de cadeia). Isso e' fisica de polimero semi-flexivel (`persistence
+length` > `l0`), distinto de tudo que ja' testei: `k_bend` atua no angulo
+local, nao cria direcao persistente.
+
+Predicao falsificavel: com persistencia de cadeia, o numero de passos ate'
+fechar laco cai de ~aleatorio para ~n, e o anel maximo deve crescer com
+`n_lip` -- ao contrario da frente 1. Se crescer, o teto era caminhada
+aleatoria. Se nao crescer, e' mais fundo que isso.
