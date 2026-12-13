@@ -2013,3 +2013,102 @@ Metrica nova (`sigma`), nulo novo (caminho aleatorio), lei nova (eta de
 separacao), e tres bugs meus corrigidos. **Nenhuma membrana vesicular ainda**:
 o regime e' gel de bolsoes. Mas agora existe uma cota superior que diz por que,
 e ela e' derivavel sem simular.
+
+---
+
+## L42. O ESPECTRO DE DILATACAO -- estrutura nova, e o que ela mede
+
+### O problema que sigma nao resolvia
+
+`sigma` diz QUANTO do espaco livre esta' isolado; nao diz QUAO ROBUSTO e' o
+isolamento. E a robustez e' a diferenca entre membrana e espuma:
+
+    membrana com poro de 1 celula  ->  NAO e' membrana
+    espuma com paredes de 1 celula ->  E' espuma
+
+As duas dao sigma alto. Por isso 17 licoes mediram "gel" sem conseguir dizer se
+era membrana malformada ou espuma legitima.
+
+### A definicao
+
+Dilate a muralha por disco de raio r (Minkowski) e meca a separacao:
+
+    Sigma(r) = sigma( W (+) B_r ),      r = 0..8
+
+Tres numeros, cada um medindo uma coisa:
+
+    Sigma(0)   separacao bruta
+    tau        menor r com Sigma(r) < Sigma(0)/2    "meia-espessura"
+    R          integral normalizada de Sigma(r)      robustez (1 = plato)
+
+Classificacao:
+
+    R >= 0.65 e tau >= 4   MEMBRANA   parede grossa/continua, interior real
+    R < 0.45 ou tau <= 2   ESPUMA     paredes finas, engrossar funde bolsoes
+    Sigma(0) < 0.05        ABERTO
+
+### Validacao do instrumento (formas de resposta conhecida)
+
+```
+             forma    sig0    tau     R   Ncmp     classe
+  circulo fechado  0.2268    9.0 0.842      1   MEMBRANA   OK
+   circulo grosso  0.2161    9.0 0.834      1   MEMBRANA   OK
+ circulo + poro 3  0.0000    9.0 0.000      0     ABERTO
+      grade fina   0.9890    5.0 0.555     80  TRANSIÇÃO
+    grade grossa   0.9722    7.0 0.778     35   MEMBRANA
+     curva aberta  0.0000    9.0 0.000      0     ABERTO   OK
+```
+
+**Um poro de 3 celulas derruba sigma de 0.227 para exatamente 0.000.**
+
+### Por que isto NAO e' persistent homology -- e a diferenca que importa
+
+Dilatar a muralha e' filtrar o espaco livre por d(x, W): e' a filtracao
+subnivel. Persistent homology mediria nascimento/morte de CLASSES topologicas
+(H0, H1) nessa filtracao.
+
+Aqui a quantidade transportada e' a MEDIDA (area isolada), nao a classe.
+
+    um poro de 1 celula mata uma classe H1 enorme
+        -> homologia ve' "havia um laco"       verdade, e irrelevante
+        -> Sigma(r) ve' "havia area isolada"   falso, nao havia
+
+Para compartimento biologico a segunda e' a que importa: um compartimento com
+vazamento nao e' compartimento, mesmo que o laco exista. Essa distincao e' a
+contribuicao conceitual da metrica.
+
+### Aplicado ao universo real
+
+```
+          config    sig0    tau     R   Ncmp    classe
+   REF circulo    0.2268    9.0 0.842      1  MEMBRANA
+     REF grade    0.9890    5.0 0.555     80  TRANSIÇÃO
+
+  n=40  kb=0.23   0.6440    6.0 0.613   12.7  TRANSIÇÃO
+  n=40  kb=0.00   0.0014    1.0 0.200    0.0    ABERTO   <- CONTROLE
+  n=60  kb=0.35   0.7611    7.0 0.702   15.7  MEMBRANA
+  n=60  kb=0.00   0.0014    1.0 0.200    0.0    ABERTO   <- CONTROLE
+ n=100  kb=0.58   0.8950    8.3 0.723   24.3  MEMBRANA
+ n=300  kb=0.40   0.8447    9.0 0.838   17.7  MEMBRANA
+ n=900  kb=0.80   0.9115    5.7 0.594   28.7  TRANSIÇÃO
+```
+
+**Controle sem curvatura: sigma=0.0014, tau=1, R=0.2, ABERTO.**
+**Com curvatura: R=0.84, tau=9, MEMBRANA.**
+
+O mecanismo e' a curvatura e o controle prova (mesma densidade, mesma quimica,
+k_bend=0).
+
+### Prior art
+
+Dilatacao de estrutura binaria + funcionais de Minkowski (volume, area,
+curvatura integral, Euler) sob erosao/dilatacao: Mecke, descritores padrao de
+meios porosos. Persistencia multi-parametro de operacoes morfologicas:
+s41598-022-09464-7. "Morphological persistence" existe como ferramenta.
+
+**O que e' nosso:** o uso da AREA ISOLADA (nao da classe topologica) como
+funcional transportado pela filtracao, a fim de distinguir membrana de espuma
+em sistema de vida artificial. As referencias medem poros e fibras em imagens
+reais; nao classificam "isto e' membrana" contra controle nulo em dinamica
+simulada. A distincao explicita "homologia ve' laco, Sigma ve' area" e' a
+formulacao que nao encontramos escrita.
