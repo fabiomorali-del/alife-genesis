@@ -3511,3 +3511,103 @@ Logo ha' **dois regimes mecanicos distintos**:
 `G=1.882` pode estar crescendo sem limite -- nao ha' teste de saturacao
 temporal. Se crescer, `f_in=0.1134` em 3000 passos pode ser maior depois, e a
 membrana pode romper. Esse e' o proximo teste.
+
+---
+
+## L59. O regime de campo alto NAO e' estavel -- f_in=0.11 era transitorio
+
+L58 deixou em aberto: 3000 passos e' arbitrario e `G=1.882` podia estar
+crescendo. Estava. O resultado de `f_in=0.1134` e' **transiente**.
+
+### Janelas temporais
+
+`emit_bonds {0,16} x {1000,2000,3000,5000,8000} x 6 seeds`, 60 tarefas em
+308s (5.1s/tarefa), **zero divergencias**.
+
+```
+ emit=0.0 (SEM campo -- controle)
+ steps   G_med    sig0      R  Nint     f_in    classe
+  1000   0.000  0.4790  0.865   0.0   0.0000    MEMBRANA
+  2000   0.000  0.5020  1.132   0.0   0.0000    MEMBRANA
+  3000   0.000  0.3144  1.408   0.0   0.0000   CRESCENTE
+  5000   0.000  0.3394  1.213   0.0   0.0000   CRESCENTE
+  8000   0.000  0.3213  1.054   0.0   0.0000   CRESCENTE
+
+ emit=16.0 (campo alto)
+ steps   G_med    sig0      R  Nint     f_in      sd    classe
+  1000   0.667  0.5519  0.735  30.0   0.0839  0.0284   MEMBRANA
+  2000   1.305  0.4979  0.546  37.0   0.1117  0.0548   TRANSIÇÃO
+  3000   1.883  0.7542  0.834  38.3   0.1184  0.0438   MEMBRANA
+  5000   2.879  0.6589  0.706  41.7   0.1341  0.1048   TRANSIÇÃO
+  8000   4.045  0.4192  0.540  47.7   0.1693  0.0924   MEMBRANA
+```
+
+`G` cresce **monotonicamente**: 0.667 -> 1.305 -> 1.883 -> 2.879 -> 4.045.
+Nao satura. Em 8000 passos ainda sobe ~0.5 por 1000 passos.
+
+### O campo nao tem equilibrio -- e isso e' bug, nao fisica
+
+Medido direto na simulacao:
+```
+  n_bonds = 81, TODAS com lipidio
+  fonte = 81 * 16 /passo = 1296 /passo
+  equilibrio esperado = fonte*DT/decay = 1296*0.005/0.02 = 324
+  G_total observado em t=6000: 29054  (90x o equilibrio)
+  dG/dt medido = 610/passo, esperado fonte-decay = 1227/passo
+```
+
+A perda real (686/passo = 0.198 de G) e' 2000x maior que `decay*dt=1e-4`.
+Causa: `_diffuse` faz `val if val > 0.0 else 0.0` na linha 1134. Perto das
+fontes o gradiente e' ingreme (`G_max=33.5` com `G_med=4.0`) e o Laplaciano
+negativo e' cortado em zero, **descartando massa**. A difusao e' conservativa
+em campo uniforme (testado: razao 1.00000) mas nao em campo com pico.
+
+Logo o "equilibrio" depende do corte, e o corte depende do grid. O campo nao
+tem estado estacionario bem definido neste regime.
+
+### O numero que decide
+
+```
+  t=3000:  f_in 0.118   MAS  sig0 0.754   (o melhor dos dois)
+  t=5000:  f_in 0.134   MAS  sig0 0.659
+  t=8000:  f_in 0.169   MAS  sig0 0.419   (membrana degradando)
+```
+
+`f_in` sobe enquanto `sigma0` CAI. O sinal "aprisionado" nos 8000 passos esta'
+dentro de uma estrutura que ja' se desfez -- e' fragmentacao contando como
+interior, exatamente o artefato da L55.
+
+Normalizando: `f_in/sig0` = 0.157 (t=3000) -> 0.404 (t=8000). A razao piora
+**2.6x**. O sistema nao esta' confinando mais; esta' se desintegrando em
+pedacos que por acaso contem sinal.
+
+### Veredito
+
+O `f_in=0.1134` da L58 e' um **transiente em t=3000**. Nao e' estado
+estacionario. Em 8000 passos o campo quadruplicou e a membrana caiu para
+metade.
+
+Isso **nao** refuta que a emissao por ligacao acopla estrutura e campo -- esse
+acoplamento e' real e o controle nulo e' exato (`f_in=0.0000` bit-a-bit em
+todas as 5 janelas sem campo). O que cai e' a afirmacao de que existe um
+**regime estavel** com `f_in` alto.
+
+O que a L59 estabelece, e e' util:
+
+1. O acoplamento ligacao->campo->quimiotaxia e' real e reprodutivel (controle
+   nulo exato, 5 janelas, 6 seeds, `G=0` sempre sem emit).
+2. O regime forte e' **INSTAVEL**: o campo nao tem equilibrio porque o solver
+   descarta massa nos picos. Antes de qualquer conclusao sobre "compartimento",
+   o solver precisa ser corrigido.
+3. `f_in` sozinho e' metrica enganosa: sobe quando a membrana degrada.
+   Qualquer uso futuro tem de vir com `sigma0` e a razao `f_in/sig0`.
+
+### Proximo passo (agora obrigatorio antes de mais fisica)
+
+Corrigir `_diffuse` para conservar massa com fonte pontual: usar forma
+conservativa de fluxo (somar o que sai de cada celula ao que entra nas
+vizinhas) em vez de aplicar o Laplaciano com coeficiente do centro. O teste de
+aceitacao e' o proprio balanco: `G_total` deve convergir para
+`fonte*DT/decay = 324`, nao para 29054.
+
+**Enquanto isso nao acontecer, todo numero de `f_in` em campo alto e' suspeito.**
