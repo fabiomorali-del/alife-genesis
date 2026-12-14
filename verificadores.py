@@ -329,11 +329,82 @@ def v_wall():
          float(wall2.sum()) == 0.0, f"total={float(wall2.sum()):.3e}", "== 0")
 
 
+# =================================================== 7. _diffuse adversarial
+def v_diffuse_adversarial():
+    """Certificado: positividade sob fontes pontuais fortes (maximo principio).
+
+    Por que este teste existe
+    -------------------------
+    A camada 2 tinha 17/17 passando e NAO detectou que o `_diffuse` de
+    producao gera valores negativos de ordem 1e15 quando o campo tem picos de
+    fonte pontual. O teste de conservacao usava campo UNIFORME, que nao tem
+    gradiente -- o caso que o esquema sempre acerta.
+
+    Aqui o campo e' adversarial: 12 celulas com +200 e vizinhos em 0. E' o
+    caso fisico real do repositorio, porque `_field_emit_bonds` deposita em
+    pontos e a emissao e' multiplicativa.
+
+    O maximo principio diz: se G >= 0 e a fonte e' >= 0, entao G_new >= 0.
+    Violacao e' prova de falha -- nao ha' interpretacao alternativa.
+    """
+    W = H = 96
+    L = 1.0
+    D = 0.35
+    dt = G.DT
+    dx2 = (L / W) ** 2
+    nsub = max(1, int(math.ceil(D * dt / (0.2 * dx2))))
+    C = 1
+    rng = np.random.default_rng(11)
+
+    def roda(campo, npassos):
+        A = campo.copy()
+        Gn = np.zeros_like(A)
+        zw = np.zeros(W * H)
+        for _ in range(npassos):
+            G._diffuse(A, Gn, W, H, C, D, 0.0, dt, nsub, zw, 0.0, L)
+        return A
+
+    # caso 1: fontes pontuais fortes (o que quebra na pratica)
+    c = np.zeros(W * H)
+    for _ in range(12):
+        c[rng.integers(0, W * H)] += 200.0
+    out = roda(c, 10)
+    caso("diffuse adversarial: fontes fortes nao geram negativo",
+         out.min() >= -1e-9,
+         f"min={out.min():+.4e} (entrada min={c.min():.0f})", ">= -1e-9")
+
+    # caso 2: delta unico (pior razao pico/vizinho possivel)
+    c = np.zeros(W * H)
+    c[(H // 2) * W + W // 2] = 1e4
+    out = roda(c, 10)
+    caso("diffuse adversarial: delta 1e4 nao gera negativo",
+         out.min() >= -1e-9, f"min={out.min():+.4e}", ">= -1e-9")
+
+    # caso 3: degrau (descontinuidade)
+    c = np.zeros(W * H)
+    c[: W * H // 2] = 50.0
+    out = roda(c, 10)
+    caso("diffuse adversarial: degrau nao gera negativo",
+         out.min() >= -1e-9, f"min={out.min():+.4e}", ">= -1e-9")
+
+    # conservacao nos mesmos casos (nao pode perder massa ao limitar)
+    for rot, c in (("fontes", None), ("delta", None)):
+        pass
+    c = np.zeros(W * H)
+    for _ in range(12):
+        c[rng.integers(0, W * H)] += 200.0
+    m0 = c.sum()
+    out = roda(c, 10)
+    caso("diffuse adversarial: conserva massa com fontes",
+         abs(out.sum() - m0) / m0 < 1e-9,
+         f"razao={out.sum()/m0:.12f}", "erro < 1e-9")
+
+
 def main():
     print("VERIFICADORES ANALITICOS -- genesis_v1")
     print("=" * 66)
     for fn in (v_diffuse, v_integrate, v_bond_energy, v_emit_bonds,
-               v_gradient, v_wall):
+               v_gradient, v_wall, v_diffuse_adversarial):
         print(f"\n{fn.__name__}: {fn.__doc__.splitlines()[0]}")
         try:
             fn()

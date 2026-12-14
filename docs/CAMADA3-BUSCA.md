@@ -180,3 +180,55 @@ Prioridade nova, medida:
 A terceira valeu a pena: não pelo esquema gerado, mas porque o **verificador
 adversarial** (fontes pontuais fortes) expôs que o `_diffuse` de produção
 pode gerar `-2.68e+15`. A camada 2 tinha passado 17/17 sem ver isso.
+
+---
+
+## Correção da conclusão da 3c — o `_diffuse` de produção está correto
+
+A 3c afirmou que o `_diffuse` de produção gera `-2.68e+15` com fontes fortes.
+**Estava errado.** Investigando:
+
+```
+com nsub=81 (o que o código de produção usa):
+  passo  1: min=+6.959410e-06  soma=2400.000000
+  passo  5: min=+6.509915e-02  soma=2400.000000
+  passo 10: min=+1.473594e-01  soma=2400.000000   <- POSITIVO, massa exata
+
+com nsub=10 (o que a 3c passou direto):
+  nsub=10 -> min=-5.369480e+107   EXPLODE
+  nsub=20 -> min=-1.618447e+147   EXPLODE
+  nsub=40 -> min=-3.425206e+138   EXPLODE
+  nsub=81 -> min=+1.473594e-01    OK
+```
+
+O `_diffuse` **recebe `nsub` como argumento** e o `step` calcula
+`ceil(D*dt/(0.2*dx²)) = 81`. A 3c chamou a função com `nsub=10`, que é
+exatamente o valor que viola o CFL. **Eu testei uma configuração que o código
+nunca produz** e reportei o resultado como bug de produção.
+
+Isso é o mesmo erro da L59 em outra roupa: testar uma condição que não é a
+real, medir um número absurdo, e escrever uma conclusão dramática.
+
+### O que sobra de verdade da 3c
+
+O esquema de fluxo limitado **funciona** e é estável mesmo com `nsub` baixo:
+
+```
+ fluxo limitado (phi_lim=2, nsub=10): min = +0.0000  conservacao = 2.0e-16
+ fluxo atual        (nsub=10):        min = -5.4e+107
+```
+
+Isso é uma propriedade real e útil: **um limitador de fluxo dá robustez a
+`nsub` insuficiente**. Num passo em que o campo muda rápido (fonte pontual
+nova), o limitador absorve o transiente em vez de explodir. Vale considerar
+como rede de segurança, mas **não é correção de bug** — o esquema atual já é
+estável no seu regime de operação.
+
+### Lições do episódio
+
+1. Verificador que chama a função com parâmetros que o chamador nunca passa
+   **não verifica produção** — verifica uma configuração inventada.
+2. Antes de reportar "bug de produção", confirmar que o caminho de produção
+   exercita aquela configuração.
+3. O teste adversarial correto (`v_diffuse_adversarial` em `verificadores.py`)
+   usa o `nsub` derivado, e passa: mínimo `+1.47e-01`, massa exata.
