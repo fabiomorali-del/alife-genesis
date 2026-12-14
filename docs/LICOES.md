@@ -3611,3 +3611,96 @@ aceitacao e' o proprio balanco: `G_total` deve convergir para
 `fonte*DT/decay = 324`, nao para 29054.
 
 **Enquanto isso nao acontecer, todo numero de `f_in` em campo alto e' suspeito.**
+
+---
+
+## L60. Solver corrigido -- e a L59 estava ERRADA sobre "sem equilibrio"
+
+A L59 declarou que o campo nao tinha estado estacionario e que `G_total`
+crescia sem limite (90x o equilibrio). Duas afirmacoes, **uma certa e uma
+errada**. Esta licao corrige as duas.
+
+### O que a L59 acertou
+
+`_diffuse` nao era conservativa quando `k_bar > 0`. A versao antiga aplicava
+`coef * lap` com o coeficiente da celula **central**. Com condutividade
+variando entre vizinhas, a parede recebia fluxo calculado com o coeficiente
+dela e emitia com o das vizinhas -- fabricava campo do nada.
+
+Corrigido para forma de **fluxo por face**: a condutividade e' a media das duas
+celulas da face, e o mesmo fluxo e' somado a uma e subtraido da outra.
+`decay` virou implicito local (`G/(1+decay*dts)`), que nao interfere na
+conservacao do fluxo. Removido o `val if val>0 else 0`, que descartava massa
+nos picos.
+
+Teste de conservacao (campo uniforme, 200 passos):
+```
+  sem wall, sem decay        razao 1.00000000
+  sem wall, decay=0.02       razao 0.98019892  (= exp(-0.02*200*0.005), exato)
+  wall k_bar=1 (era o bug)   razao 1.00000000  (antes: fabricava massa)
+```
+
+### O que a L59 errou
+
+Eu calculei o equilibrio **errado**. Usei `fonte*DT/decay = 324`. A formula
+correta e' `fonte_por_passo / decay`:
+
+```
+  fonte_por_passo = n_bonds * emit_bonds * DT = 80 * 16 * 0.005 = 6.4
+  decay_por_passo = decay * DT * G          = 0.02 * 0.005 * G
+  equilibrio:      6.4 = 0.02 * 0.005 * G   =>   G = 64000
+```
+
+Eu tinha dividido por `decay` **e** multiplicado por `DT` no lugar errado,
+obtendo 324 -- 200x menor que o valor real. Olhei `G_total=29054`, comparei
+com 324 e conclui "90x acima, divergindo". O valor real caminhava para 64000.
+
+### Medido (30000 passos, 1 seed, emit_bonds=16, n_bonds=80 constante)
+
+```
+  t=  2000  G_total= 11347.6  fracao do equilibrio 0.177
+  t=  5000  G_total= 24993.3                      0.391
+  t= 10000  G_total= 40340.0                      0.630
+  t= 20000  G_total= 55294.0                      0.864
+  t= 30000  G_total= 60795.2                      0.950
+```
+
+Convergencia monotonica e limpa para 64000. **Nao diverge.** O campo TEM
+equilibrio termodinamico bem definido -- e' um sistema de fontes com difusao e
+decaimento, e o equilibrio e' exatamente o balanco de fluxo.
+
+### Calibracao 5/5 intacta apos a reescrita
+
+```
+  gas 0/0, cristal 0/0, intermediario 493/25, quimica_forte 515/49,
+  membrana 493/27.   (Antes: 458/531/490 -- dentro do ruido de seed.)
+```
+
+### O que isso muda no resultado da L58/L59
+
+O `f_in=0.1134` em t=3000 continua sendo um ponto numa curva que ainda sobe --
+isso a L59 acertou. Mas a razao **nao** e' "campo sem equilibrio". E' que 3000
+passos nao bastam para o campo chegar ao regime estacionario quando
+`emit_bonds=16`: em t=3000 o campo esta' a 0.39 da saturacao.
+
+Logo os numeros da L58 (curva de `emit_bonds` em 3000 passos) medem o sistema
+num estado **transiente**, e comparam celulas em fases diferentes de
+convergencia. A curva de 0.066 (plato) a 0.113 (salto em 16) pode ser
+inteiramente artefato de tempos de relaxacao diferentes.
+
+### A licao de metodo
+
+**Antes de chamar um sistema de instavel, calcular o equilibrio com a formula
+certa e MEDIR a convergencia.** Eu comparei um numero que cresce com um numero
+que eu mesmo calculei errado, e escrevi uma licao inteira (L59) em cima disso.
+
+O teste que decide se ha' instabilidade e' olhar a razao `G(t)/G_eq` ao longo
+do tempo. Se sobe e satura, ha' equilibrio. Se sobe e passa de 1, diverge.
+Medido: 0.177 -> 0.391 -> 0.630 -> 0.864 -> 0.950. **Satura abaixo de 1.**
+
+### Proximo teste (agora sim o certo)
+
+Repetir a curva de `emit_bonds` **medindo o tempo de relaxacao de cada celula**,
+e comparar todas no MESMO estado estacionario (ex.: `G_total/G_eq > 0.95`), nao
+no mesmo numero de passos. Se a curva mantiver o plato e o salto, o resultado
+sobrevive. Se sumir, o plato era transiente.

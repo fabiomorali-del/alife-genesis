@@ -1096,7 +1096,7 @@ def _field_sources(G, W, H, C, x, sp, phi, e, L, dt, emit_rate, cons_rate,
 
 @njit(cache=True, fastmath=True)
 def _diffuse(G, Gn, W, H, C, D, decay, dt, nsub, wall, k_bar):
-    """Difusao explicita com sub-passos para garantir estabilidade (r <= 0.2).
+    """Difusao explicita CONSERVATIVA com condutividade por celula.
 
     `wall` = densidade de parede por celula (0 = livre, 1 = bloqueado).
     `k_bar` = quanto a parede bloqueia a difusao (0 = transparente).
@@ -1108,30 +1108,69 @@ def _diffuse(G, Gn, W, H, C, D, decay, dt, nsub, wall, k_bar):
     de uma janela vazia porque o campo o reabastece em ~D*dt.
     Uma membrana de verdade e' uma barreira de PERMEABILIDADE: reduz o fluxo
     do solvente atraves da cadeia. Aqui isso e' `D_eff = D*(1-k_bar*wall)`.
+
+    POR QUE A FORMA CONSERVATIVA (L59): a versao anterior aplicava
+    `coef * lap` com o coeficiente da celula CENTRAL. Isso nao e' conservativo
+    quando `coef` varia entre vizinhas: a parede recebe fluxo calculado com o
+    coeficiente dela e emite com o das vizinhas, fabricando campo do nada.
+    Aqui o FLUXO e' calculado uma vez por face, com a condutividade media das
+    duas celulas, e aplicado com sinais opostos. Conserva massa exatamente.
+
+    O `if val < 0` anterior tambem descartava massa nos picos de fonte
+    pontual (G_max=33.5 com G_med=4.0). Medido: G_total chegava a 90x o
+    equilibrio teorico e crescia sem limite. Aqui a massa e' redistribuida
+    no `Gn` e so' o decay remove; nao ha' corte.
     """
     dts = dt / nsub
     for s in range(nsub):
+        # 1) decay implicito local (nao muda a conservacao do fluxo)
         for iy in range(H):
-            iy_up = ((iy + 1) % H) * W
-            iy_dn = ((iy - 1) % H) * W
             iy_c = iy * W
             for ix in range(W):
-                ix_up = (ix + 1) % W
-                ix_dn = (ix - 1) % W
-                blk = wall[iy_c + ix]
-                if blk <= 0.0:
-                    coef = D * dts
-                else:
-                    coef = D * dts * (1.0 - k_bar * blk)
-                    if coef < 0.0:
-                        coef = 0.0
                 for c in range(C):
-                    cur = G[(iy_c + ix) * C + c]
-                    lap = (G[(iy_c + ix_up) * C + c] + G[(iy_c + ix_dn) * C + c]
-                           + G[(iy_up + ix) * C + c] + G[(iy_dn + ix) * C + c]
-                           - 4.0 * cur)
-                    val = cur + coef * lap - decay * dts * cur
-                    Gn[(iy_c + ix) * C + c] = val if val > 0.0 else 0.0
+                    idx = (iy_c + ix) * C + c
+                    Gn[idx] = G[idx] / (1.0 + decay * dts)
+        # 2) redistribuicao conservativa pelos eixos x e y
+        for iy in range(H):
+            iy_c = iy * W
+            for ix in range(W):
+                ix_r = (ix + 1) % W
+                a = iy_c + ix
+                b = iy_c + ix_r
+                ka = D * dts * (1.0 - k_bar * wall[a])
+                kb = D * dts * (1.0 - k_bar * wall[b])
+                if ka < 0.0:
+                    ka = 0.0
+                if kb < 0.0:
+                    kb = 0.0
+                k = 0.5 * (ka + kb)          # condutividade da FACE
+                for c in range(C):
+                    ia = a * C + c
+                    ib = b * C + c
+                    f = k * (G[ia] - G[ib])  # fluxo a -> b
+                    Gn[ia] -= f
+                    Gn[ib] += f
+        for iy in range(H):
+            iy_up = ((iy + 1) % H) * W
+            iy_c = iy * W
+            for ix in range(W):
+                a = iy_c + ix
+                b = iy_up + ix
+                ka = D * dts * (1.0 - k_bar * wall[a])
+                kb = D * dts * (1.0 - k_bar * wall[b])
+                if ka < 0.0:
+                    ka = 0.0
+                if kb < 0.0:
+                    kb = 0.0
+                k = 0.5 * (ka + kb)
+                for c in range(C):
+                    ia = a * C + c
+                    ib = b * C + c
+                    f = k * (G[ia] - G[ib])
+                    Gn[ia] -= f
+                    Gn[ib] += f
+        # 3) escrita, sem corte: valor negativo aqui so' significa que o
+        #    sub-passo foi grande demais (instabilidade), nao que falta massa
         for k in range(G.shape[0]):
             G[k] = Gn[k]
 
