@@ -1095,7 +1095,7 @@ def _field_sources(G, W, H, C, x, sp, phi, e, L, dt, emit_rate, cons_rate,
 
 
 @njit(cache=True, fastmath=True)
-def _diffuse(G, Gn, W, H, C, D, decay, dt, nsub, wall, k_bar):
+def _diffuse(G, Gn, W, H, C, D, decay, dt, nsub, wall, k_bar, L):
     """Difusao explicita CONSERVATIVA com condutividade por celula.
 
     `wall` = densidade de parede por celula (0 = livre, 1 = bloqueado).
@@ -1120,7 +1120,16 @@ def _diffuse(G, Gn, W, H, C, D, decay, dt, nsub, wall, k_bar):
     pontual (G_max=33.5 com G_med=4.0). Medido: G_total chegava a 90x o
     equilibrio teorico e crescia sem limite. Aqui a massa e' redistribuida
     no `Gn` e so' o decay remove; nao ha' corte.
+
+    O BUG DIMENSIONAL (L61): ate' a L61 a condutividade de face era `D*dts`,
+    SEM dividir por `dx^2`. Com L=1 e W=96 isso da' D_eff = D*dx^2 = 3.8e-05
+    em vez de D=0.35 -- a difusao real era 9216x menor que a pedida. O campo
+    nunca difundiu: espalhava ~2 celulas em 10000 passos. O `nsub` sempre
+    esteve certo (a formula `ceil(D*dt/(0.2*dx^2))` assume unidades fisicas,
+    e com o coeficiente correto da' r=0.2 exato) -- era o `coef` que discordava
+    dele. Corrigido: `k = D*dts/dx2`.
     """
+    dx2 = (L / W) ** 2
     dts = dt / nsub
     for s in range(nsub):
         # 1) decay implicito local (nao muda a conservacao do fluxo)
@@ -1137,8 +1146,8 @@ def _diffuse(G, Gn, W, H, C, D, decay, dt, nsub, wall, k_bar):
                 ix_r = (ix + 1) % W
                 a = iy_c + ix
                 b = iy_c + ix_r
-                ka = D * dts * (1.0 - k_bar * wall[a])
-                kb = D * dts * (1.0 - k_bar * wall[b])
+                ka = D * dts * (1.0 - k_bar * wall[a]) / dx2
+                kb = D * dts * (1.0 - k_bar * wall[b]) / dx2
                 if ka < 0.0:
                     ka = 0.0
                 if kb < 0.0:
@@ -1156,8 +1165,8 @@ def _diffuse(G, Gn, W, H, C, D, decay, dt, nsub, wall, k_bar):
             for ix in range(W):
                 a = iy_c + ix
                 b = iy_up + ix
-                ka = D * dts * (1.0 - k_bar * wall[a])
-                kb = D * dts * (1.0 - k_bar * wall[b])
+                ka = D * dts * (1.0 - k_bar * wall[a]) / dx2
+                kb = D * dts * (1.0 - k_bar * wall[b]) / dx2
                 if ka < 0.0:
                     ka = 0.0
                 if kb < 0.0:
@@ -1506,7 +1515,7 @@ class Universe:
             _wall_density(self.wall, c.W, c.H, c.C, self.bi, self.bj,
                           self.act, self.x, self.n_bonds, c.L, c.r_wall)
         _diffuse(self.G, self.Gn, c.W, c.H, c.C, c.D, c.decay, DT, nsub,
-                 self.wall, c.k_bar)
+                 self.wall, c.k_bar, c.L)
         # energia injetada pela componente nao-reciproca (unidades de energia)
         self.power_window += power * DT
         self.diss_window += self.diss[0]
