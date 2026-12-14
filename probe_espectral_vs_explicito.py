@@ -49,8 +49,24 @@ def rodar(arg):
     seed, eb, grid, solver, maxsteps, tol = arg
     try:
         import genesis_v1 as G
-        if solver == "espectral":
-            instalar_espectral()
+        # Blindagem: o pool reutiliza workers, e `instalar_espectral` e' GLOBAL no
+        # modulo. Sem restaurar o original no inicio, uma tarefa "explicito" que
+        # cai num worker que ja rodou "espectral" roda com o solver ERRADO.
+        original = instalar_espectral()
+        try:
+            G._diffuse = original
+            if solver == "espectral":
+                instalar_espectral()
+            return _rodar_um(seed, eb, grid, solver, maxsteps, tol)
+        finally:
+            G._diffuse = original
+    except Exception as e:
+        return (seed, eb, solver, None, repr(e)[:90])
+
+
+def _rodar_um(seed, eb, grid, solver, maxsteps, tol):
+    try:
+        import genesis_v1 as G
         from scipy import ndimage
         from geometria_separacao import wall_mask
         from espectro_dilatacao import spectrum, classify
@@ -167,6 +183,21 @@ def main():
     res = {}
     for seed, eb, solver, d, err in saida:
         res.setdefault((eb, solver), []).append(d)
+
+    # Tarefas que falharam nao entram na tabela. Sem contar, "delta=0" e'
+    # indistinguivel de "as duas condicoes falharam e sobraram 0 amostras".
+    falhas = {}
+    for seed, eb, solver, d, err in saida:
+        if d is None:
+            falhas.setdefault((eb, solver), []).append((seed, err))
+    if falhas:
+        print("FALHAS (descartadas da tabela):")
+        for (eb, solver), lst in sorted(falhas.items()):
+            print(f"  emit={eb:5.2f} {solver:>10s}: {len(lst)} falhas -> "
+                  + "; ".join(f"seed{s}:{e}" for s, e in lst[:3]))
+        print()
+    else:
+        print("FALHAS: nenhuma (todas as tarefas produziram dados)\n")
 
     print(f"{'emit':>6s} {'solver':>10s} {'n':>3s} {'t_relax':>8s} {'G_med':>7s} "
           f"{'sig0':>7s} {'R':>6s} {'Nint':>5s} {'f_in':>8s} {'sd':>7s}")

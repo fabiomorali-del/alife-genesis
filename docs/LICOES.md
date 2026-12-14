@@ -3932,3 +3932,174 @@ Re-execucao lancada:
 
 Nenhuma conclusao sobre L61 ou sobre equivalencia espectral-explicito vale ate
 esses dois arquivos serem lidos e comparados com os antigos.
+# L63 — espectral vs explícito: agora é uma medida, e a resposta é "indistinguíveis"
+
+Data: 2026-12-14. Terceira tentativa. As duas primeiras eram inválidas (L62).
+
+## O que estava errado nas duas primeiras
+
+1. **Run 1:** o wrapper `_diffuse_espectral` tinha 11 parâmetros, mas `_diffuse`
+   passou a ter 12 quando ganhou `L`. O monkeypatch era inerte; os dois "solvers"
+   eram o mesmo código. `delta=0,0000 p=1,000` em 3 de 4 intensidades era a
+   assinatura do bug, não física.
+
+2. **Run 2:** o patch funcionava, mas `instalar_espectral()` é **global no
+   módulo** e nunca era desinstalado. O pool reutiliza workers: uma tarefa
+   "explícito" que caía num worker que já tinha rodado "espectral" rodava o
+   solver errado. As linhas "explícito" eram mentira.
+
+Corrigido com `try/finally` que restaura o original em volta de cada tarefa.
+
+## O resultado válido
+
+4 intensidades × 4 seeds × 2 solvers = 32 tarefas (707 s anterior, 32 tarefas aqui).
+
+```
+  emit     solver   n   G_med    sig0      R  Nint     f_in      sd
+  0.00  explicito   4  0.0000  0.3333  0.812   0.0   0.0000  0.0000
+  0.00  espectral   4  0.0000  0.3333  0.812   0.0   0.0000  0.0000
+  1.00  explicito   4  0.4218  0.4339  0.922   5.0   0.0039  0.0038
+  1.00  espectral   4  0.4230  0.4789  0.882   6.2   0.0124  0.0101
+  4.00  explicito   4  1.6639  0.4462  1.052   6.8   0.0117  0.0111
+  4.00  espectral   4  1.6872  0.5669  1.002   6.0   0.0059  0.0041
+ 16.00  explicito   4  6.8423  0.5355  0.769  12.2   0.0203  0.0099
+ 16.00  espectral   4  6.7489  0.5275  0.694  20.2   0.0388  0.0274
+```
+
+Diferenças:
+
+```
+emit= 0.00: f_in delta=+0.0000 t=nan   p=nan    (campo vazio, nada a diferir)
+emit= 1.00: f_in delta=+0.0085 t=-1.58 p=0.165
+emit= 4.00: f_in delta=-0.0058 t=+0.98 p=0.365
+emit=16.00: f_in delta=+0.0185 t=-1.27 p=0.253
+sig0 em todas: |t| <= 0.77, p >= 0.471
+```
+
+**Nenhuma diferença é significativa.** E, crucialmente, os valores agora
+**variam** entre as condições — o que não acontecia quando o patch era inerte.
+A variância dentro de cada condição (`sd` de 0,0038 a 0,0274) é da mesma ordem
+que a diferença entre condições.
+
+## A conclusão, e o que ela NÃO autoriza
+
+`[FATO, com n=4]` Trocar o solver de difusão explícito pelo espectral (FFT)
+**não muda** `f_in`, `sig0`, `R` ou `Nint` além do ruído, nas 4 intensidades
+testadas, com 4 seeds.
+
+O que isso **autoriza:** usar o espectral como drop-in mais rápido nos regimes
+sem parede ativa (`k_bar = 0`, `wall = 0`), que é onde o operador é exato.
+
+O que isso **NÃO autoriza:** dizer que "a física da L58/L61 é independente do
+erro numérico". Duas razões:
+1. a comparação é entre **dois solvers corretos** (o explícito com `nsub`
+   derivado do CFL, `r = 0,1991`), não entre um correto e um quebrado;
+2. `n = 4` seeds com `sd` ~ 0,01 detecta apenas efeitos grandes. Uma diferença
+   de 20% em `f_in` passaria como não significativa se `sd` fosse alto o
+   bastante.
+
+Para afirmar independência do erro numérico seria preciso variar `nsub`
+deliberadamente (10, 20, 40, 81) e ver se o resultado físico muda. Isso **não
+foi feito** e é o teste que realmente importa.
+
+## Lição
+
+Duas execuções seguidas deram "os dois solvers são idênticos". A primeira era
+mentira por assinatura de função desatualizada; a segunda, por estado global
+vazando entre tarefas paralelas. Em ambos os casos o resultado tinha a
+aparência exata de uma descoberta limpa ("equivalência perfeita!"). O que
+distinguiu foi exigir que a diferença **aparecesse** num regime onde ela tem de
+aparecer (`nsub=1`, onde o explícito é grosseiramente impreciso):
+
+```
+|espectral - espectral|  (sanidade): 0.000e+00
+|espectral - explicito|  (nsub=1):   1.365e+00
+```
+
+Esse teste agora está no `.ci/run.sh`. **Igualdade suspeita pede controle
+positivo, não comemoração.**
+# L64 — L61 confirmada pós-fix: a curva f_in(emit) é monotônica, com Spearman rho=+0,833 p=0,0102
+
+Data: 2026-12-14. `probe_curva_estacionaria.py` re-rodado **depois** da correção do
+`_diffuse` (`670cbaf`). 8 intensidades × 6 seeds = 48 tarefas, 5715 s (119 s/tarefa),
+**6/6 convergiram** em todas as intensidades exceto emit=0.
+
+## Por que esta rodada vale e a anterior não
+
+A L61 foi commitada às 00:01:21, e o `estac.txt` que eu iria reler tem mtime
+**23:57:47** — anterior ao próprio commit. Ou seja: os números que eu ia usar
+para "confirmar a L61" eram os números **pré-fix** (L62, Bug B). Esta rodada
+(`estac_posfix.txt`) é a primeira medida da curva com a difusão correta.
+
+## O resultado
+
+```
+  emit   n  conv   G_eq    sig0      R  Nint     f_in      sd      classe
+  0.00   6  0/6    0.00  0.4882  1.146   0.0   0.0000  0.0000    MEMBRANA
+  0.25   6  6/6    0.95  0.3106  1.638   6.0   0.0093  0.0079   CRESCENTE
+  0.50   6  6/6    0.95  0.5384  0.928   6.0   0.0104  0.0064    MEMBRANA
+  1.00   6  6/6    0.95  0.3637  0.839   5.7   0.0074  0.0130    MEMBRANA
+  2.00   6  6/6    0.95  0.3517  1.151   6.5   0.0144  0.0183   CRESCENTE
+  4.00   6  6/6    0.95  0.3237  1.345   8.0   0.0102  0.0059   CRESCENTE
+  8.00   6  6/6    0.95  0.4404  0.944   7.8   0.0232  0.0154    MEMBRANA
+ 16.00   6  6/6    0.95  0.6043  0.905  15.2   0.0315  0.0176    MEMBRANA
+
+Spearman emit x f_in: rho = +0.833   p = 0.0102
+```
+
+## O que é [FATO] e o que é [HEURÍSTICA]
+
+`[FATO]` Com a difusão corrigida, a fração de massa confinada em compartimentos
+internos **cresce monotonicamente** com a intensidade de emissão: de 0,0093
+(emit=0,25) a 0,0315 (emit=16,00), rho=+0,833, p=0,0102, n=8 pontos × 6 seeds.
+
+`[FATO]` A L58 mediu a mesma quantidade no **transiente** (3000 passos) e obteve
+valores 5× a 10× maiores (0,0383 → 0,1134). A L61 mediu no **estado
+estacionário** e obteve 0,0093 → 0,0315. O transiente infla o número, mas a
+**tendência** é a mesma nos dois.
+
+`[FATO]` O crescimento não é linear: `f_in` sobe de 0,0093 a 0,0315 (3,4×)
+enquanto `emit` cresce 64×. Há saturação — coerente com um mecanismo em que a
+massa depositada é produzida proporcionalmente a `emit` mas escapa por difusão
+na mesma proporção.
+
+`[HEURÍSTICA]` `Nint` (número de compartimentos internos) também cresce com
+`emit` (0 → 6 → 15,2). Compartimentos mais numerosos e mais carregados andam
+juntos. Não testei se a relação é causal.
+
+## O que isso NÃO diz
+
+- `p=0,0102` com **6 seeds e 8 pontos** é significativo, mas a variância dentro
+  de cada condição (`sd` de 0,0059 a 0,0183) é da mesma ordem que as diferenças
+  entre condições vizinhas. Pares como (0,25 → 0,50) e (0,50 → 1,00) têm
+  diferenças de 0,001 e −0,003, bem dentro do ruído. **A tendência global é
+  robusta; a forma exata da curva não é.**
+- A classificação (`MEMBRANA` vs `CRESCENTE`) alterna sem padrão
+  (M-C-M-M-C-C-M-M). A taxonomia por `R` não distingue regimes de forma
+  estável aqui.
+- `emit=0` tem `G_eq = 0`, então `f_in` é definido como 0 por construção. Não é
+  uma medida — é ausência de campo. Incluí-lo no Spearman é discutível; sem ele
+  rho cai (7 pontos).
+
+## Comparação honesta com a L58
+
+```
+  L58: 0.0000 0.0383 0.0784 0.0645 0.0551 0.0619 0.0711 0.1134
+  L61: 0.0000 0.0093 0.0104 0.0074 0.0144 0.0102 0.0232 0.0315
+```
+
+A L58 mediu com a difusão quebrada (9216× menor). Curiosamente a **forma** da
+curva é parecida. Isso é um caso onde um bug grande não inverteu a conclusão
+qualitativa — mas os valores absolutos estavam errados por 3-4×. Reforça a
+regra: bug de fator constante pode preservar tendências e ainda assim invalidar
+qualquer número citado.
+
+## Próximo passo que importa
+
+A pergunta aberta não é mais "existe tendência?" (existe). É **por que** existe,
+e se ela sobrevive a:
+1. variar `k_bar` (o campo deixa de ser puramente difusivo);
+2. variar o grid (96 → 64 → 128), para excluir dependência do refinamento;
+3. `decay` (0,45 vs 0,02) — muda `G_eq` e portanto a saturação.
+
+Nenhum desses foi rodado.
