@@ -134,10 +134,21 @@ def spectrum(wall, r_max=8):
 
 
 def classify(sp):
-    """MEMBRANA / ESPUMA / ABERTO a partir do espectro."""
+    """MEMBRANA / ESPUMA / ABERTO / CRESCENTE a partir do espectro.
+
+    R > 1 e' possivel e INFORMATIVO: significa que a separacao AUMENTA ao
+    engrossar a muralha. Isso acontece quando a parede e' uma nuvem de
+    fragmentos: no r=0 cada fragmento e' um borrao desconexo e o espaco livre
+    passa por entre eles; ao engrossar, os fragmentos se FUNDEM numa parede
+    continua e o bolsao fecha. E' o oposto de membrana (que ja' esta' fechada
+    e so' perde area ao engordar) e de espuma (que funde bolsoes e perde
+    separacao). E' um terceiro regime: parede LATENTE.
+    """
     s0, tau, R = sp["sigma0"], sp["tau"], sp["R"]
     if s0 < 0.05:
         return "ABERTO"
+    if R > 1.15:
+        return "CRESCENTE"
     if R >= 0.65 and tau >= 4:
         return "MEMBRANA"
     if R < 0.45 or tau <= 2:

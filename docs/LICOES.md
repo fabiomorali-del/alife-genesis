@@ -2495,3 +2495,71 @@ Todos os elos medidos. O que este ciclo ainda NAO faz: produzir
 compartimentacao (o acumulo e' em maximos do campo, nao em anel fechado) e
 acoplar com a curvatura da L42-L44. Esse e' o proximo teste: **os dois
 mecanismos no mesmo universo, fatorial.**
+
+---
+
+## L48. REFUTADO: curvatura + ciclo NAO se somam para cercar o sinal
+
+### A hipotese
+
+L42-L44: k_bend fecha cadeias -> membrana robusta (t=+13.4).
+L47: ciclo sinal->movimento concentra lipidio nos maximos do campo (z=+11.4).
+
+Hipotese: os dois juntos poriam a parede EM VOLTA da fonte de sinal --
+compartimento com interior ativo. Medida: `f_in` = fracao do sinal total
+dentro de compartimento fechado.
+
+### O fatorial 2x2 (emissores sempre ligados; varia so' quem responde)
+
+```
+ k_bend   chi |      R    sig0  Nint   f_in      Q    classe
+   0.00   0.0 |  2.310  0.0073   2.3  0.001  5.525   ABERTO
+   0.00   2.0 |  6.150  0.0098   2.3  0.001  3.499   ABERTO
+   0.45   0.0 |  4.442  0.0637  19.0  0.018  2.453   ABERTO
+   0.45   2.0 |  2.376  0.0847  13.3  0.012  2.859   CRESCENTE
+```
+
+**Nenhum braco cerca o sinal.** f_in vai de 0.001 a 0.018 -- no melhor caso,
+1.8% do sinal esta' dentro de algo fechado.
+
+```
+INTERACAO em f_in: conjunto +0.010 vs soma dos isolados +0.017
+  sinergia = -0.006   (NEGATIVA)
+```
+
+Nao ha' sinergia; ha' leve antagonismo. **Hipotese refutada.**
+
+### POR QUE falhou -- e o motivo e' fisico, nao de parametro
+
+A quimiotaxia sobe o gradiente: leva o lipidio para onde o sinal e' MAIS
+FORTE, ou seja para os MAXIMOS do campo (pontos). A curvatura fecha a cadeia
+onde ela esta', formando aneis em qualquer lugar. **Os dois mecanismos
+apontam para geometrias diferentes**: um quer um PONTO (maximo), o outro quer
+um ANEL (fechamento). Nada faz o anel se centrar no ponto.
+
+Para cercar o sinal seria preciso que o lipidio subisse o gradiente ATE' uma
+certa distancia e parasse -- mas `_chemotaxis` e' `F = chi*grad`, sem
+saturacao e sem nocao de distancia. Ele vai ate' o maximo e fica la',
+empilhado no centro, nao na periferia.
+
+**Isso e' uma predicao falsificavel para a proxima tentativa:** um mecanismo
+que reverta ou sature a resposta perto do maximo (por exemplo, resposta ao
+gradiente com sinal trocado em campo alto) produziria acumulo em ANEL em
+torno do maximo. Esse mecanismo e' fisico (e' o que acontece em quimiotaxia
+com adaptacao/desensitizacao) e nao e' regra de comportamento.
+
+### O que a rodada deu de bom, apesar da refutacao
+
+1. **Bug corrigido**: `bond_angle` e' ESCALAR em RADIANOS (`self.bond_angle =
+   math.pi` em genesis_v1.py:156), nao matriz 6x6 em graus. Passar matriz dava
+   `TypingError` do numba. Meu probe estava errado.
+2. **Regime novo identificado**: `R > 1` e' possivel e tem significado --
+   separacao AUMENTA ao engrossar. Nomeado `CRESCENTE` (= parede latente:
+   fragmentos que so' fecham quando se fundem). Antes a classificacao
+   assumia implicitamente R<=1 e o valor 2.3--6.1 nao tinha leitura.
+3. **Aviso sobre R>1 neste regime**: com `r_max=8` num grid 64 e
+   `rbreak=0.20`, a parede fica fragmentada e R alto pode ser artefato do
+   raio de dilatacao, nao propriedade da parede. O `k_bend=0` dando R=2.3
+   prova que R>1 aqui NAO indica estrutura. **R so' e' interpretavel quando
+   sigma0 > 0.05 e a parede e' conexa** -- nos bracos testados sigma0 <= 0.085
+   e ABERTO, entao este R nao deve ser lido como robustez.
