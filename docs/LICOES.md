@@ -3311,3 +3311,101 @@ mais fechada, e' **diferente**.
 
 **Pendencia**: o teste 3 e' barato (4 celulas x 6 seeds = 5 min) e e' o que
 transforma isto de correlacao em mecanismo. Deve ser o proximo.
+
+---
+
+## L57. O mecanismo e' a EMISSAO, nao a adaptacao -- e o controle nulo e' perfeito
+
+A L56 deixou uma pendencia: o efeito sobrevive sem `chi_adapt`? A resposta
+muda o mecanismo inteiro.
+
+### Fatorial 2x2 (emit_bonds {0,8} x adapt {0,1})
+
+Populacao FIXA (`N=1500, n_lip=100, n_emit=0`), 8 seeds, 3000 passos, W=96,
+16 processos. 32 tarefas em 109s (3.4s/tarefa).
+
+```
+ emit  adapt   lig    sig0      R  Nint     f_in      sd      classe
+  0.0      0    90  0.3566  1.293   0.0   0.0000  0.0000   CRESCENTE
+  0.0      1    90  0.3566  1.293   0.0   0.0000  0.0000   CRESCENTE
+  8.0      0    89  0.3406  0.615  30.0   0.0711  0.0313    MEMBRANA
+  8.0      1    90  0.5041  0.687  26.2   0.1001  0.0756    MEMBRANA
+```
+
+### O controle nulo e' perfeito
+
+`emit=0/adapt=0` e `emit=0/adapt=1` sao **bit-a-bit identicos**
+(0.3566/1.293/0.0/0.0000). Sem campo, a adaptacao nao faz absolutamente nada --
+como tem de ser, porque `_chemotaxis_adapt` so' age sobre o gradiente de `G`,
+e `G=0`.
+
+Isso valida o controle: as duas linhas provam que nao ha' efeito espurio vindo
+do codigo da adaptacao.
+
+### O mecanismo e' a emissao sozinha
+
+```
+  emit8 sem adapt vs nulo:  t=+6.4   (0.0711 +- 0.0313 vs 0.0000)
+  emit8 com adapt vs nulo:  t=+3.7   (0.1001 +- 0.0756)
+  adapt com emit vs adapt sem: dif +0.0290, se 0.0289, t=+1.0  NAO SIGNIF.
+```
+
+A adaptacao amplifica 1.41x, mas `t=+1.0`. E `Nint` e' 30.0 sem adapt vs 26.2
+com adapt -- **igual dentro do erro**. A adaptacao NAO muda a topologia; muda
+so' a quantidade de sinal dentro de uma topologia que a emissao ja' criou.
+
+E `t=+6.4` (sem adapt, n=8) e' mais forte que `t=+3.4` (com adapt, n=6).
+A adaptacao estava **atrapalhando** a estatistica.
+
+### Mecanismo corrigido
+
+Eu vinha construindo a cadeia errada desde a L49:
+
+```
+  ERRADO (L53/L56): ligacao -> campo -> ADAPTACAO poe lipidio em ANEL ->
+                    membrana fecha o anel -> sinal dentro
+
+  CERTO  (L57):     ligacao -> campo -> QUIMIOTAXIA COMUM (chi) organiza o
+                    lipidio na geometria do campo -> membrana fecha ->
+                    sinal dentro
+```
+
+A adaptacao de receptor (L49) e' fenomeno real mas e' um **desvio**: dispersa
+o lipidio em anel em vez de concentra-lo, e o que fecha a membrana nao precisa
+disso. A quimiotaxia comum, reagindo a um campo gerado pelas proprias ligacoes,
+basta.
+
+### Fisica: por que funciona sem adaptacao
+
+O campo e' gerado pelas ligacoes. As ligacoes estao onde a membrana esta'.
+Logo o campo tem maximos **onde a membrana esta'**. A quimiotaxia comum puxa o
+lipidio livre para esses maximos -- ou seja, para junto das paredes que ja'
+existem. O lipidio livre **solda a parede** em vez de flutuar no meio.
+
+E' retroalimentacao positiva geometrica: **a estrutura emite o sinal que atrai
+o material de que a estrutura e' feita.** Nao precisa de adaptacao, nao precisa
+de anel, nao precisa de catalise.
+
+### Estado do resultado
+
+```
+  f_in = 0.0711 +- 0.0313  (sem adapt, n=8, t=+6.4)   PRINCIPAL
+  f_in = 0.1001 +- 0.0756  (com adapt, n=8)            AMPLIFICADO, fragil
+  controle nulo            f_in 0.0000 exato, bit-a-bit reproduzivel
+```
+
+Populacao fixa, ligacoes 89-90, emissor injetado **zero**. O efeito nao pode
+ser injecao -- a L55 continua fechada.
+
+### O que ainda falta (e e' o teste honesto)
+
+1. `f_in=0.0711` com `Nint=30.0`. Na L55, `Nint` alto vinha de fragmentacao
+   (`sigma0` cai). Aqui `sigma0=0.3406` com `R=0.615` (MEMBRANA), nao
+   CRESCENTE. Entao a fragmentacao da L55 nao explica este `Nint`. Mas nao
+   provei isso -- falta correlacionar `Nint` com `sigma0` neste regime.
+2. So' uma intensidade (8.0) com n=8. A monotonicidade da L56 (4 pontos) veio
+   de n=6 com adapt. Falta a curva sem adapt.
+3. 3000 passos e' arbitrario. Nao ha' teste de saturacao temporal.
+
+O proximo teste deve ser a curva completa de `emit_bonds` SEM adaptacao, com
+n=8, para saber se `f_in` cresce e satura ou cresce sem limite.
