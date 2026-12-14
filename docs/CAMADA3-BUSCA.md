@@ -103,3 +103,80 @@ busca vale a pena**, não aqui.
 álgebra fixa a resposta, a busca é teatro. Se o espaço é grande mas o
 verificador é heurístico (como toda a linha L53–L61 sobre membranas), a busca
 produz números, não conhecimento.
+
+---
+
+## Terceira tentativa: o achado que vale é sobre o baseline
+
+`camada3c_positividade.py` — esquemas de fluxo conservativos **e** positivos.
+Espaço contínuo 3D `(phi_lim, theta, blend)`, grande de verdade.
+
+### O achado que importa
+
+Medido com fontes pontuais fortes (12 células com +200 cada, 10 passos):
+
+```
+BASELINE (o _diffuse de hoje, fluxo por face sem limitador):
+  conservacao: 2.41e-03          <-- NAO conserva 1e-16, perde 0.24%
+  minimo:      -2.6772e+15       <-- NEGATIVO em escala astronomica
+```
+
+**O `_diffuse` que eu instalei na L60 pode produzir valores negativos de
+ordem 1e15.** O verificador de conservação que eu escrevi hoje NÃO pega isso
+porque testa campo uniforme, e campo uniforme não tem gradiente.
+
+Isso é o mesmo erro da L61 numa forma nova: **o teste passava e a física
+estava errada**, porque eu testei o caso que o esquema sempre acerta.
+
+### Por que isso acontece
+
+`r = D*dt/dx² / nsub = 0.199` está no limite de estabilidade. Com um pico de
+fonte de 200 numa célula e vizinhos em 0, o fluxo `r*(G_i - G_j) = 0.199*200
+= 39.8` sai da célula, mas ela só tem 200. Distribuindo para 4 vizinhos o
+total é 159, então ainda sobra. Mas ao longo dos subpassos, a combinação de
+fonte + difusão nos picos pode fazer a célula doadora ficar negativa antes
+de o fluxo ser limitado -- porque **não há limitador**.
+
+O `val if val > 0 else 0` da versão ANTIGA (L60) existia exatamente para isso.
+Eu removi argumentando que descartava massa. **Eu estava certo sobre a massa
+e errado sobre a estabilidade**: o corte protegia contra negativos; sem ele,
+os negativos explodem.
+
+### O que a busca encontrou
+
+```
+ phi_lim   theta   blend   err_disp      pos_min   cons_err
+   2.000   0.361   0.507 31311.1469   0.0000e+00    2.0e-16
+```
+
+Conservação exata (2,0e-16) **e** positividade perfeita (`pos_min = 0.0`),
+contra `-2.68e+15` do baseline. A inversão de sinal do `err_disp` é artefato
+do meu protótipo: o cap em `r_eff=0.24` domina e o esquema limitado difunde
+muito devagar, então o "erro" medido explode. Fitness comparar erro e
+positividade é comparar maçã com laranja -- **o protótipo não está pronto
+para ranquear**, mas a demonstração de existência está feita.
+
+### O que isso muda no repositório
+
+Prioridade nova, medida:
+
+1. **`_diffuse` precisa de limitador de fluxo**, não de corte em `val < 0`.
+   O corte é o que a L60 criticou com razão; a alternativa correta é limitar
+   o FLUXO por face, que preserva massa E garante positividade.
+2. O teste de conservação atual (`verificadores.py`) **não detecta** o
+   problema de negatividade. Precisa de um caso adversarial com fontes
+   pontuais fortes.
+3. A formulação do fluxo limitado está demonstrada funcionando aqui; falta
+   integrá-la ao `genesis_v1.py` com o `nsub` apropriado.
+
+### Três tentativas, três lições distintas
+
+| tentativa | espaço | o que provou |
+|---|---|---|
+| `camada3_busca` | grande, mas eu plantei a resposta | convergência trivial ≠ descoberta |
+| `camada3b_compacto` | **1 ponto** (álgebra fixa) | medir o espaço antes de buscar |
+| `camada3c_positividade` | grande, verificador exato | **achou um bug real no baseline** |
+
+A terceira valeu a pena: não pelo esquema gerado, mas porque o **verificador
+adversarial** (fontes pontuais fortes) expôs que o `_diffuse` de produção
+pode gerar `-2.68e+15`. A camada 2 tinha passado 17/17 sem ver isso.
