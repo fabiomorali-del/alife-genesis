@@ -2828,3 +2828,93 @@ L49   adaptacao leva caroco a anel (volcano effect, 2012)   DE PE' mas conhecido
 Essa e' a fronteira real do motor, e ela e' fisica, nao de parametro: um
 material so' nao pode ser livre (seguir o campo) e polimerizado (fechar
 membrana).
+
+---
+
+## L52. REFUTADO: catalise pelo campo (e o diagnostico que muda tudo)
+
+Quarta arquitetura. Nenhuma funciona. Este teste achou dois bugs reais de
+fiacao, e o diagnostico final aponta algo diferente do que eu vinha supondo.
+
+### Mecanismo testado (catalise heterogenea, fisica)
+
+```
+p_form = form_prob * (1 + k_aff * exp(-((G - g_aff)/w)^2))
+```
+
+A barreira de ativacao da ligacao cai onde o campo esta' na faixa certa.
+Resolve o impasse da L51: o lipidio e' **livre enquanto viaja** (`chi`) e
+**preso quando chega**, porque e' onde a barreira e' baixa.
+
+### Bug 1 (achado e corrigido)
+
+`_bond_formation_aff` roda ANTES de `_field_sources` no passo. Logo `self.G`
+estava **todo zero** na hora da catalise, e
+`exp(-((0-1.5)/0.4)^2) = exp(-14.06) = 7.8e-7` -- zero em ponto flutuante.
+
+Sintoma: `k_aff=0` e `k_aff=6` davam resultados **bit-a-bit identicos**.
+
+Correcao: `_field_emit_only` deposita so' a emissao no inicio do passo,
+opt-in por `k_aff` (nao toca a calibracao).
+
+Verificacao de que ficou ativo (400 passos, 1 seed):
+```
+  k_aff  0.0 -> 268 ligacoes  sig0 0.6226  Nint 44  MEMBRANA
+  k_aff  6.0 -> 277 ligacoes  sig0 0.8208  Nint 36  TRANSIÇÃO
+  k_aff 40.0 -> 277 ligacoes  sig0 0.8208  Nint 36  TRANSIÇÃO
+```
+Agora muda -- e satura em 6 (a probabilidade ja' chega a 1).
+
+### O resultado do fatorial (1600 passos, 4 seeds, grid 64)
+
+```
+                 braco   lig    sig0      R  Nint    f_in      classe
+   A k_aff=0 chi=0       206  0.0660  4.934  17.0  0.0155      ABERTO
+   B k_aff=6 chi=0       207  0.0623  3.336  14.0  0.0180      ABERTO
+   C k_aff=0 chi=2 adapt 194  0.0325  5.815  11.5  0.0099      ABERTO
+   D k_aff=6 chi=2 adapt 190  0.0406  3.137  11.2  0.0101      ABERTO
+
+  catalise sozinha (B-A):  dsigma0 -0.0037  dR -1.598  df_in +0.0025
+  navegacao sozinha (C-A): dsigma0 -0.0334  dR +0.881  df_in -0.0056
+  os dois (D-A):           dsigma0 -0.0254  dR -1.797  df_in -0.0054
+  SINERGIA em f_in:        -0.0023
+```
+
+**NAO CONFIRMADO.** `sigma0 <= 0.066` em todos os bracos (a L43 media 0.89).
+
+### O diagnostico que importa
+
+Em TODOS os bracos, com e sem mecanismo, `Nint` fica em 11-17 e `sigma0` em
+0.03-0.07. Isso e' o que o sistema faz **sozinho**. Nenhum dos quatro
+mecanismos move esses numeros para a faixa da L43 (`sigma0 ~ 0.9`, `R ~ 0.73`).
+
+A diferenca entre este sistema e o da L43:
+
+```
+        L43 (membrana, t=+13.4)        L52 (todos os bracos)
+  n_lip            100                          300
+  emissores          0                          200
+  campo            nao                          forte
+  rbreak          1.0 (quase sem quebra)       0.20
+  form_prob       0.95                         0.15
+```
+
+**O que destruiu a membrana nao foi o campo: foi `form_prob` 0.95 -> 0.15 e
+`rbreak` 1.0 -> 0.20.** Com 15% de probabilidade e quebra a 0.20, as cadeias
+nao crescem o bastante para fechar aneis grandes; formam fragmentos. E
+fragmento, como a L48 estabeleceu, da' `sigma0` baixo e `R` alto (CRESCENTE).
+
+### A licao (e nao e' "tente outro parametro")
+
+**Eu estava mudando o regime de polimerizacao para testar mecanismos de
+campo.** Cada teste de campo veio com uma quimica diferente, e por isso nenhum
+teste foi comparavel ao resultado que funcionava.
+
+Os quatro fracassos nao provaram que campo+estrutura e' impossivel. Provaram
+que eu nunca testei campo+estrutura **no regime onde a estrutura existe**.
+
+O experimento correto e' unico e nao foi feito: manter EXATAMENTE a
+configuracao da L43 (que da' membrana, t=+13.4) e adicionar SO' o campo, como
+variavel unica. Se a membrana sobreviver e o sinal ficar dentro, o
+compartimento com interior ativo existe. Se a membrana morrer, entao o campo
+e' incompativel com a membrana -- e essa e' uma resposta de verdade.

@@ -156,6 +156,18 @@ class CosmologyConfig:
         self.chi_adapt = 0.0
         self.g_ref = 1.5
         self.adapt_beta = 6.0
+        # POLIMERIZACAO ASSISTIDA PELO CAMPO (catalise). k_aff = 0 desliga.
+        # A barreira de ativacao da ligacao e' rebaixada onde o campo local
+        # esta' perto de g_aff:
+        #   p_form = form_prob * (1 + k_aff * exp(-((G-g_aff)/w)^2))
+        # E' catalise por campo -- a mesma fisica de uma superficie que
+        # catalisa uma reacao so' em certos sitios. Resolve o impasse da L51:
+        # o lipidio LIVRE nada ate' o anel (chi) e LA' polimeriza, porque e'
+        # onde a barreira e' baixa. Nao precisa ser livre e preso ao mesmo
+        # tempo -- ele e' livre enquanto esta' indo e preso quando chega.
+        self.k_aff = 0.0
+        self.g_aff = 1.5
+        self.aff_width = 0.4
         # janela do ICA (heuristica de causalidade ascendente, LICOES L17)
         self.ica_window = 64
         # RIGIDEZ DE CURVATURA (bending stiffness) -- energia de angulo triplo.
@@ -220,6 +232,7 @@ class CosmologyConfig:
                 "f_active", "chi", "ica_window", "k_bend", "bond_angle",
                 "bend_cap", "k_wall", "r_wall", "k_bar", "wall_probe",
                 "chi_adapt", "g_ref", "adapt_beta",
+                "k_aff", "g_aff", "aff_width",
                 "k_pers", "l_pers", "seed")
 
     def to_dict(self) -> dict:
@@ -746,6 +759,123 @@ def _bend_forces(x, L, bi, bj, act, n_bonds, F, k_bend, bond_angle, cap_deg):
 
 
 @njit(cache=True, fastmath=True)
+def _field_emit_only(G, W, H, C, x, sp, phi, e, L, dt, emit_rate, sensor_sp):
+    """Deposita APENAS a emissao dos sensores, sem consumir nem virar fase.
+
+    Necessaria porque `_bond_formation_aff` roda ANTES de `_field_sources` no
+    passo, e precisa ler um G nao-vazio. Sem isso o campo esta' todo zero na
+    hora da catalise e `exp(-((0-g_aff)/w)^2)` e' zero em ponto flutuante --
+    o mecanismo fica inativo (L18).
+
+    E' a metade de emissao de `_field_sources`, nada mais: mesma formula, mesmo
+    deposito bilinear. Chamar as duas no mesmo passo dobraria a emissao, por
+    isso esta separada.
+    """
+    dx = L / W
+    dy = L / H
+    inv_dx = 1.0 / dx
+    inv_dy = 1.0 / dy
+    for i in range(x.shape[0]):
+        if sp[i] != sensor_sp:
+            continue
+        em = emit_rate * (0.5 + 0.5 * math.sin(phi[i])) * min(1.0, e[i]) * dt
+        if em <= 0.0:
+            continue
+        fx = x[i, 0] * inv_dx
+        fy = x[i, 1] * inv_dy
+        ix = int(fx)
+        iy = int(fy)
+        wx = fx - ix
+        wy = fy - iy
+        ix0 = ix % W
+        iy0 = iy % H
+        ix1 = (ix + 1) % W
+        iy1 = (iy + 1) % H
+        G[(iy0 * W + ix0) * C] += em * (1.0 - wx) * (1.0 - wy)
+        G[(iy0 * W + ix1) * C] += em * wx * (1.0 - wy)
+        G[(iy1 * W + ix0) * C] += em * (1.0 - wx) * wy
+        G[(iy1 * W + ix1) * C] += em * wx * wy
+
+
+@njit(cache=True, fastmath=True)
+def _bond_formation_aff(x, v, sp, e, pi, pj, ux, uy, dr, bi, bj, act, ages,
+                        n_bonds, cap, bonded, val_used, V, Eact, rbind,
+                        form_prob, energy_cost, cat_n, theta, chir,
+                        bond_angle, cos_cone, dir_on, G, W, H, C,
+                        k_aff, g_aff, aff_w):
+    """Ligacao com CATALISE PELO CAMPO: a barreira cai onde G ~ g_aff.
+
+    Identica a _bond_formation, com uma diferenca: a probabilidade de formacao
+    e' multiplicada por (1 + k_aff*exp(-((G-g_aff)/aff_w)^2)) avaliada na
+    posicao do PAR. O sitio onde o campo esta' na faixa certa catalisa a
+    polimerizacao.
+
+    Fisica: e' catalise heterogenea -- uma superficie (ou um campo) baixa a
+    barreira de ativacao so' onde a condicao local e' satisfeita. Nao e'
+    regra de comportamento: nenhuma particula "decide" ligar; a constante de
+    velocidade da reacao e' que depende do ambiente.
+
+    Resolve o impasse da L51 (material nao pode ser livre E preso): o lipidio
+    e' livre enquanto viaja (chi o leva ao anel) e polimeriza quando chega,
+    porque e' onde a barreira e' baixa. Livre para ir, preso ao chegar.
+    """
+    for k in range(pi.shape[0]):
+        if n_bonds >= cap:
+            break
+        if dr[k] > rbind:
+            continue
+        i = pi[k]
+        j = pj[k]
+        if bonded[i, j]:
+            continue
+        a = sp[i]
+        b = sp[j]
+        if V[a] == 0 or V[b] == 0:
+            continue
+        if val_used[i] >= V[a] or val_used[j] >= V[b]:
+            continue
+        dvx = v[i, 0] - v[j, 0]
+        dvy = v[i, 1] - v[j, 1]
+        thresh = Eact[a, b]
+        if cat_n[i] > 0 or cat_n[j] > 0:
+            thresh *= 0.5
+        if 0.5 * (dvx * dvx + dvy * dvy) < thresh:
+            continue
+        if e[i] < energy_cost or e[j] < energy_cost:
+            continue
+        # catalise pelo campo: G no ponto medio do par
+        mx = 0.5 * (x[i, 0] + x[j, 0])
+        my = 0.5 * (x[i, 1] + x[j, 1])
+        ix = int(mx * W) % W
+        iy = int(my * H) % H
+        gloc = G[(iy * W + ix) * C]
+        dz = (gloc - g_aff) / aff_w
+        pf = form_prob * (1.0 + k_aff * math.exp(-dz * dz))
+        if pf > 1.0:
+            pf = 1.0
+        if np.random.random() > pf:
+            continue
+        bi[n_bonds] = i
+        bj[n_bonds] = j
+        act[n_bonds] = True
+        ages[n_bonds] = 0.0
+        bonded[i, j] = True
+        bonded[j, i] = True
+        val_used[i] += 1
+        val_used[j] += 1
+        if dir_on:
+            th_i = math.atan2(uy[k], ux[k])
+            theta[i] = th_i
+            theta[j] = th_i + math.pi
+            if theta[j] > math.pi:
+                theta[j] -= 2.0 * math.pi
+        e[i] -= energy_cost
+        e[j] -= energy_cost
+        n_bonds += 1
+    return n_bonds
+
+
+@njit(cache=True, fastmath=True)
 def _bond_formation(x, v, sp, e, pi, pj, ux, uy, dr, bi, bj, act, ages,
                     n_bonds, cap, bonded, val_used, V, Eact, rbind,
                     form_prob, energy_cost, cat_n, theta, chir, bond_angle,
@@ -1223,12 +1353,26 @@ class Universe:
                        self.ages, self.n_bonds, c.l0, c.kbond, c.Ebond, self.F,
                        self.val_used, self.bonded, self.e, c.rbreak,
                        c.T_bath, DT)
-        self.n_bonds = _bond_formation(
-            self.x, self.v, self.sp, self.e, self.pi, self.pj, self.pux,
-            self.puy, self.pdr, self.bi, self.bj, self.act, self.ages,
-            self.n_bonds, self.cap, self.bonded, self.val_used, c.V, c.Eact,
-            c.rbind, c.form_prob, c.bond_energy_cost, self.cat_n,
-            self.theta, self.chir, c.bond_angle, -1.0, False)
+        if c.k_aff != 0.0:
+            # o campo precisa estar populado ANTES da catalise: deposita so' a
+            # emissao aqui (a segunda metade de _field_sources roda depois e
+            # faz consumo/fase/difusao). Sem isso G=0 e o mecanismo morre.
+            _field_emit_only(self.G, c.W, c.H, c.C, self.x, self.sp,
+                             self.phi, self.e, c.L, DT, c.emit_rate, SENSOR_SP)
+            self.n_bonds = _bond_formation_aff(
+                self.x, self.v, self.sp, self.e, self.pi, self.pj, self.pux,
+                self.puy, self.pdr, self.bi, self.bj, self.act, self.ages,
+                self.n_bonds, self.cap, self.bonded, self.val_used, c.V,
+                c.Eact, c.rbind, c.form_prob, c.bond_energy_cost, self.cat_n,
+                self.theta, self.chir, c.bond_angle, -1.0, False,
+                self.G, c.W, c.H, c.C, c.k_aff, c.g_aff, c.aff_width)
+        else:
+            self.n_bonds = _bond_formation(
+                self.x, self.v, self.sp, self.e, self.pi, self.pj, self.pux,
+                self.puy, self.pdr, self.bi, self.bj, self.act, self.ages,
+                self.n_bonds, self.cap, self.bonded, self.val_used, c.V, c.Eact,
+                c.rbind, c.form_prob, c.bond_energy_cost, self.cat_n,
+                self.theta, self.chir, c.bond_angle, -1.0, False)
         if c.k_bend != 0.0:
             _bend_forces(self.x, c.L, self.bi, self.bj, self.act, self.n_bonds,
                          self.F, c.k_bend, c.bond_angle, c.bend_cap)
