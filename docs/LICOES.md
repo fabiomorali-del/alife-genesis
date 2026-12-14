@@ -2398,3 +2398,100 @@ Antes: "sinal e movimento nao se acoplam" -> descartado como impossivel.
 Agora: acoplam com t=+32.9. O que falta nao e' o mecanismo, e' **um sinal que
 o proprio sistema produza** (nao injetado a mao) para fechar o ciclo
 metabolismo -> sinal -> movimento -> estrutura.
+
+---
+
+## L47. CICLO FECHADO: o sinal que o sistema produz move o lipidio. z=+11.4
+
+A L46 provou que chi move o lipidio com campo **injetado**. Um molde desenhado
+por mim nao fecha ciclo nenhum -- e' estrutura externa. Aqui **nada e' injetado**:
+o sinal e' depositado em G[canal 0] pelos proprios emissores (SENSOR_SP=5),
+com taxa `emit_rate`, modulada pela fase `phi` de cada emissor; `phi` por sua
+vez e' virada pelo gradiente de G. O lipidio (sp=1) sente esse gradiente
+auto-gerado via `chi`.
+
+Ninguem consome (cons_mult=0), nada liga (V=0): isola SO' o ciclo
+sinal -> movimento.
+
+### O nulo primeiro (e ele quase matou o resultado)
+
+Q0 = 1.44 com 300 lipidios em 16 blocos **nao significa nada**: a razao
+max/media de uma multinomial uniforme com esses numeros ja' e' 1.427 +- 0.124.
+
+```
+NULO uniforme (n=300, 16 blocos): Q = 1.427 +- 0.124  [p95 = 1.653]
+NULO uniforme aglomerado:        cf = 0.030 +- 0.007  [p95 = 0.043]
+```
+
+Sem esse nulo, `Q1 = 1.94` pareceria "clusterizou". Contra o nulo, e' z=+4.3
+apenas -- e a interpretacao muda. **Terceira vez na sessao que o nulo corrige
+a conclusao.**
+
+### O resultado
+
+```
+                     config       Q    z_Q     cf    z_cf  ncomp
+   A cego    chi=0 emit=2.5   1.502   +0.6  0.045   +2.1  151.8
+   B mudo    chi=2 emit=0.0   1.591   +1.3  0.039   +1.3  147.8
+   C ciclo   chi=2 emit=2.5   2.213   +6.3  0.085   +7.9  128.0
+   D ciclo   chi=2 emit=8.0   2.827  +11.3  0.110  +11.4   90.5
+```
+
+Metricas (ambas contra nulo multinomial, nao contra Q0):
+```
+Q     razao densidade do bloco mais ocupado / media (16 blocos)
+cf    fracao das celulas ocupadas no maior aglomerado conectado (48x48)
+ncomp numero de celulas ocupadas
+```
+
+### O que prova que e' o CICLO, e nao outra coisa
+
+1. **A (cego, chi=0)**: emissores ligados, lipidio cego -> Q z=+0.6, cf z=+2.1.
+   O campo existe mas ninguem o sente: **nada acontece**.
+2. **B (mudo, emit=0)**: lipidio sensivel, sem sinal -> Q z=+1.3, cf z=+1.3.
+   O lipidio quer sentir mas nao ha' o que: **nada acontece**.
+3. **C = A com chi ligado** e **B com emissao ligada**. Q z=+6.3, cf z=+7.9.
+   **So' com os dois lados do ciclo o efeito aparece.**
+
+**A e B juntos isolam o ciclo: nem o campo sozinho, nem a sensibilidade
+sozinha.** Isso e' teste de mecanismo, nao correlacao.
+
+### Escala monotônica: isso e' assinatura de mecanismo
+
+```
+emit 2.5 -> Q 2.213  z_Q  +6.3   cf 0.085  z_cf  +7.9   ncomp 128.0
+emit 8.0 -> Q 2.827  z_Q +11.3   cf 0.110  z_cf +11.4   ncomp  90.5
+```
+
+Mais emissao -> campo mais forte -> mais acumulo -> e o numero de celulas
+ocupadas CAI de 152 para 90 (a populacao se concentra em menos lugares).
+Dose-resposta monotônica em duas metricas independentes.
+
+### Por que Q0 nao servia, e por que cf tambem precisava de nulo
+
+`Q` (max/media) tem viés: para n pontos em k^2 celulas, E[max/media] cresce
+quando n/k^2 e' pequeno. `cf` (maior aglomerado conectado) e' mais honesto mas
+tambem tem valor nao-nulo para pontos aleatorios (0.030) porque celulas
+vizinhas se tocam por acaso. **As duas metricas comparam contra o nulo
+analitico da mesma populacao, nunca contra um valor escolhido a dedo.**
+
+### Variancia declarada
+
+D usa `chi=2, emit=8.0`. D nao e' "chi maior": e' mais emissao. Aumentar chi
+para 8 manteve o efeito mas com variancia maior (0.4473 vs 0.0815 em dQ no run
+anterior de 3 seeds). **O parametro que escala limpo e' emit_rate, nao chi** --
+e chi=2 ja' satura porque a forca so' precisa vencer o batimento termico uma vez.
+
+### O ciclo que agora existe
+
+```
+metabolismo (e -> phi)  ->  emissao (phi -> G)  ->  gradiente (G -> F)
+        ^                                                     |
+        |                                                     v
+        +---------  consumo (G -> e)  <-  posicao  <-  movimento
+```
+
+Todos os elos medidos. O que este ciclo ainda NAO faz: produzir
+compartimentacao (o acumulo e' em maximos do campo, nao em anel fechado) e
+acoplar com a curvatura da L42-L44. Esse e' o proximo teste: **os dois
+mecanismos no mesmo universo, fatorial.**
