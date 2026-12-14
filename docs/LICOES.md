@@ -3007,3 +3007,105 @@ destruir, e o primeiro em que adicionar campo MELHORA a estrutura.
 **Pendencia declarada**: `f_in=0.0325` e' baixo. Para subir, o candidato obvio
 e' aumentar a fracao de emissores ou ajustar `g_ref` para o raio onde as
 membranas de fato se formam. Isso e' varredura de parametro, nao mecanismo novo.
+
+---
+
+## L54. A lei de escala do sinal preso: f_in depende de Nint, nao de sigma0
+
+A L53 mediu `f_in=0.0325` num unico ponto. Este teste pergunta: e' efeito ou
+geometria, e o que controla a magnitude?
+
+### 1. Controle mudo (o que a L53 nao tinha)
+
+Emissores presentes mas com `emit_rate=0`.
+
+```
+REF sem campo nem emissor   sig0 0.6008  R  0.778  Nint  0.0  f_in 0.0000 (sd 0.0000)
+mudo: emissor sem emitir    sig0 0.4593  R 14.899  Nint  0.0  f_in 0.0000 (sd 0.0000)
+ciclo: emissor + adapt      sig0 0.5413  R  0.751  Nint  8.2  f_in 0.0250 (sd 0.0277)
+```
+
+O mudo da' `f_in` **exatamente 0.0000**. Sem sinal emitido nao ha' sinal
+preso. Logo `f_in` mede sinal, nao geometria. (O `R=14.899` do mudo e'
+artefato: sem campo a quimiotaxia nao age, o lipidio cola em bloco e a
+dilatacao nao isola -- classe CRESCENTE, ja' documentada na L48.)
+
+### 2. Mas t=+2.2 em n=6 -- e o motivo e' bimodalidade
+
+`sd 0.0277` com media `0.0250` e' assinatura de distribuicao bimodal, nao de
+ruido gaussiano. Media de bimodal e' a estatistica errada.
+
+### 3. f_in seed por seed (12 seeds, 3000 passos, W=96)
+
+```
+   seed   lig    sig0      R  Nint     f_in   estado
+   9500    90  0.4508  0.950   8.0   0.0314   TRAVOU
+   9501    89  0.5792  0.844  21.0   0.0765   TRAVOU
+   9502    92  0.7083  0.799   3.0   0.0025   vazou
+   9503    91  0.6907  0.756   6.0   0.0198   TRAVOU
+   9504    89  0.3642  0.718   2.0   0.0008   vazou
+   9505    92  0.4546  0.439   9.0   0.0191   TRAVOU
+   9506    90  0.3192  0.772   5.0   0.0042   vazou
+   9507    87  0.2464  0.514  17.0   0.0125   TRAVOU
+   9508    85  0.4614  0.954   6.0   0.0077   vazou
+   9509    92  0.6071  0.704  15.0   0.0092   vazou
+   9510    92  0.1121  4.484   3.0   0.0035   vazou
+   9511    91  0.5963  0.738  13.0   0.0217   TRAVOU
+```
+
+TRAVOU em **6/12 seeds (50%)**. Bimodal confirmado.
+
+```
+   travadas: f_in 0.0302 +- 0.0235  Nint 12.3  sig0 0.5030
+   vazadas:  f_in 0.0047 +- 0.0032  Nint  5.7  sig0 0.4287
+                        6.4x             2.2x        1.17x
+```
+
+### 4. Qual metrica prediz? (correlacao com f_in, n=12)
+
+```
+   Nint x f_in:  Pearson r=+0.701 (p=0.0110)  Spearman rho=+0.782 (p=0.0026)
+   sig0 x f_in:  Pearson r=+0.299 (p=0.3454)  Spearman rho=+0.231 (p=0.4705)
+   R    x f_in:  Pearson r=-0.181 (p=0.5743)  Spearman rho=-0.042 (p=0.8970)
+```
+
+`Nint` e' o unico preditor. `sigma0` e `R` **nao** predizem.
+
+### 5. A lei de escala
+
+```
+   f_in = -0.00396 + 0.00237 * Nint     r2=0.492  p=0.011
+
+   Nint= 0 -> f_in -0.0040   (zero dentro do erro: o instrumento fecha)
+   Nint=30 -> f_in +0.067
+   Nint=60 -> f_in +0.139
+```
+
+Robusto a remocao do outlier `R=4.484`: r=+0.684, p=0.020.
+
+`Nint x sig0`: r=+0.186, p=0.562 -- **Nint nao e' so' membrana**. Sao eixos
+independentes: `sigma0` mede "existe parede", `Nint` mede "existe interior
+isolado". O sinal e' carregado pelo segundo.
+
+### 6. O que isso muda
+
+A L53 concluiu "compartimento com interior ativo existe, f_in=0.0325". Estava
+certo mas incompleto: 0.0325 era a **media de uma distribuicao metade-zero**.
+
+O resultado real: o sistema e' **BISTAVEL**. Em metade das seeds a membrana
+fecha um interior e o sinal fica dentro; na outra metade a parede se forma mas
+o interior se comunica com o exterior.
+
+E o discriminador nao e' a qualidade da parede (`sigma0`), e' a **topologia**
+(`Nint`). Predicao testavel e nao trivial: manipular `Nint` deve mover `f_in`
+na razao 0.00237 por compartimento.
+
+### 7. O que isto ainda nao e'
+
+Bistabilidade de 50% nao e' robustez. Um compartimento que trava em metade das
+tentativas e' evento raro, nao orgão. E o teto extrapolado (`Nint=60` ->
+`f_in=0.139`) ainda e' 14%, nao confinamento.
+
+**O proximo teste nao e' varredura: e' perguntar o que determina `Nint`.** Se
+for numero de emissores, e' geometrico. Se for a topologia da membrana, e'
+mecanico -- e ai' e' manipulavel por fisica.
