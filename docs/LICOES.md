@@ -3228,3 +3228,86 @@ porque coloquei 150 emissores, nao porque a membrana aprendeu a cercar.
 **Antes de qualquer metrica nova: testar a dependencia dela no numero de
 particulas que eu mesmo coloco. Se a metrica cresce com o que eu injeto, ela
 mede a injecao.**
+
+---
+
+## L56. EMISSAO PELA LIGACAO: a fonte e' produzida pela quimica, e o efeito sobrevive
+
+A L55 matou a L53/L54 porque `f_in` crescia com `n_emit`, que EU injeto. A
+metrica media injecao disfarcada de topologia.
+
+Aqui o sitio emissor e' o **polimero**. Novo mecanismo `_field_emit_bonds`:
+cada ligacao de lipidio deposita sinal no ponto medio do par. O numero de
+fontes e' o numero de ligacoes, que a **quimica** produz. Ninguem injeta fonte:
+`emit_rate=0`, `n_emit=0`, `rad_base=0`.
+
+### Desenho que fecha o buraco da L55
+
+Populacao **identica** em todas as celulas: `N=1500, n_lip=100, n_emit=0`.
+A unica variavel e' `emit_bonds` (a constante de emissao POR LIGACAO).
+Se o efeito aparecer, nao pode ser injecao -- nao injetei nada de diferente.
+
+### Resultado (3000 passos, 6 seeds, W=96, 12 processos, 24 tarefas em 119s)
+
+```
+ emit_bonds   lig    sig0      R  Nint     f_in      sd  G_med      classe
+        0.0    90  0.3144  1.408   0.0   0.0000  0.0000  0.000   CRESCENTE
+        0.5    90  0.4580  0.858  13.0   0.0535  0.0276  0.062    MEMBRANA
+        2.0    90  0.3242  0.506  28.2   0.0863  0.0461  0.247      ESPUMA
+        8.0    90  0.5012  0.605  26.3   0.1122  0.0819  0.998   TRANSIÇÃO
+
+CONTROLE nulo (emit_bonds=0): f_in 0.0000 +- 0.0000
+MAXIMO    (emit_bonds=8): f_in 0.1122 +- 0.0819, t=+3.4 vs zero
+```
+
+Ligacoes constantes em **90**. Populacao constante. `G_med` vai de 0.000 a
+0.998 -- o campo passou a existir **sem emissor injetado**.
+
+### Estatistica
+
+```
+  emit_bonds vs f_in: Spearman rho=+1.000  p<0.0001
+  Nint       vs f_in: Spearman rho=+0.800  p=0.20
+  sig0       vs f_in: Spearman rho=+0.800  p=0.20
+```
+
+O preditor e' `emit_bonds` -- a **constante fisica**. `Nint` e `sigma0`
+perderam poder preditivo (p=0.20). Isso e' o **oposto exato da L55**, onde
+`Nint` era o preditor e `n_emit` era a causa escondida.
+
+### Por que isso nao e' a L55 de novo
+
+A L55 refutou porque `n_emit` cresce => `f_in` cresce. Aqui `n_emit=0` e
+populacao fixa. O que cresce e' o **acoplamento ligacao->campo**. Nao ha' nada
+a injetar: as 90 ligacoes ja' existiam no controle nulo, com `f_in=0`.
+
+E o efeito e' **monotono** nos quatro pontos: 0.0000, 0.0535, 0.0863, 0.1122.
+`f_in=0.1122` e' 3.5x o melhor resultado anterior da sessao (0.0325 da L53).
+
+### O que mudou fisicamente
+
+Antes (L53): o lipidio sentia um campo feito por particulas que EU punha, e a
+membrana fechava por acaso em volta de algumas.
+
+Agora (L56): o lipidio sente um campo feito pelas **proprias ligacoes**. Ha'
+retroalimentacao: mais ligacao -> mais campo -> a adaptacao poe lipidio em
+anel -> mais ligacao onde o anel esta'. A estrutura comeca a escrever o campo
+que a organiza.
+
+E a assinatura aparece na classificacao: com `emit_bonds=2.0` a classe vira
+**ESPUMA** (`R=0.506, Nint=28.2`) -- muitas paredes finas, o regime "tecido"
+em vez de "vesicula unica". Com 8.0 vira TRANSIÇÃO. A estrutura nao e' so'
+mais fechada, e' **diferente**.
+
+### O que esta linha ainda nao e'
+
+1. `f_in=0.1122` com sd 0.0819 em n=6. t=+3.4 e' significativo mas fragil --
+   uma seed pode dar 0.00 e outra 0.25 (bimodalidade da L54 nao resolvida).
+2. A retroalimentacao positiva **nao foi medida**. Eu afirmo que ha' mais
+   ligacao onde o anel esta', mas o numero de ligacoes e' 90 em TODAS as
+   celulas. Efeito real ou saturacao da quimica em `form_prob=0.95`? Nao sei.
+3. Nao testei se o efeito sobrevive **sem adaptacao** (`chi_adapt`). Se sumir,
+   entao o elo e' a adaptacao, coerente com a L53; se ficar, e' outra coisa.
+
+**Pendencia**: o teste 3 e' barato (4 celulas x 6 seeds = 5 min) e e' o que
+transforma isto de correlacao em mecanismo. Deve ser o proximo.

@@ -168,6 +168,12 @@ class CosmologyConfig:
         self.k_aff = 0.0
         self.g_aff = 1.5
         self.aff_width = 0.4
+        # EMISSAO PELA LIGACAO (L55). emit_bonds > 0 liga: cada ligacao de
+        # lipidio deposita sinal no ponto medio do par. O numero de fontes
+        # passa a ser PRODUZIDO pela quimica, nao injetado por mim -- fecha o
+        # buraco de que "a metrica cresce com o que eu injeto".
+        # 0 = desligado (comportamento antigo, emissores explicitos).
+        self.emit_bonds = 0.0
         # janela do ICA (heuristica de causalidade ascendente, LICOES L17)
         self.ica_window = 64
         # RIGIDEZ DE CURVATURA (bending stiffness) -- energia de angulo triplo.
@@ -232,7 +238,7 @@ class CosmologyConfig:
                 "f_active", "chi", "ica_window", "k_bend", "bond_angle",
                 "bend_cap", "k_wall", "r_wall", "k_bar", "wall_probe",
                 "chi_adapt", "g_ref", "adapt_beta",
-                "k_aff", "g_aff", "aff_width",
+                "k_aff", "g_aff", "aff_width", "emit_bonds",
                 "k_pers", "l_pers", "seed")
 
     def to_dict(self) -> dict:
@@ -783,6 +789,52 @@ def _field_emit_only(G, W, H, C, x, sp, phi, e, L, dt, emit_rate, sensor_sp):
             continue
         fx = x[i, 0] * inv_dx
         fy = x[i, 1] * inv_dy
+        ix = int(fx)
+        iy = int(fy)
+        wx = fx - ix
+        wy = fy - iy
+        ix0 = ix % W
+        iy0 = iy % H
+        ix1 = (ix + 1) % W
+        iy1 = (iy + 1) % H
+        G[(iy0 * W + ix0) * C] += em * (1.0 - wx) * (1.0 - wy)
+        G[(iy0 * W + ix1) * C] += em * wx * (1.0 - wy)
+        G[(iy1 * W + ix0) * C] += em * (1.0 - wx) * wy
+        G[(iy1 * W + ix1) * C] += em * wx * wy
+
+
+@njit(cache=True, fastmath=True)
+def _field_emit_bonds(G, W, H, C, x, bi, bj, m, L, dt, emit_rate, sp, lipid_sp):
+    """Emissao de sinal pela LIGACAO, nao pela particula injetada.
+
+    Fecha o buraco que a L55 expos: quando o emissor e' uma especie que EU
+    injeto, a metrica cresce com o que eu injeto -- mede injecao, nao fisica.
+
+    Aqui o sitio catalitico e' o polimero: cada ligacao deposita no ponto medio
+    do par. Logo o numero de fontes e' o numero de ligacoes, que e' PRODUZIDO
+    pela quimica de formacao/quebra. Ninguem injeta fonte.
+
+    Consequencia fisica: ha' retroalimentacao positiva -- mais ligacao, mais
+    campo, mais quimiotaxia, mais ligacao. Se ela saturar ou explodir e' o que
+    o experimento mede.
+
+    Emite apenas se ao menos um dos dois for lipidio (a membrana e' a fonte).
+    """
+    dx = L / W
+    dy = L / H
+    inv_dx = 1.0 / dx
+    inv_dy = 1.0 / dy
+    for k in range(m):
+        i = bi[k]
+        j = bj[k]
+        if sp[i] != lipid_sp and sp[j] != lipid_sp:
+            continue
+        em = emit_rate * dt
+        if em <= 0.0:
+            continue
+        # ponto medio do par (a ligacao esta' entre os dois)
+        fx = (x[i, 0] + x[j, 0]) * 0.5 * inv_dx
+        fy = (x[i, 1] + x[j, 1]) * 0.5 * inv_dy
         ix = int(fx)
         iy = int(fy)
         wx = fx - ix
@@ -1373,6 +1425,13 @@ class Universe:
                 self.n_bonds, self.cap, self.bonded, self.val_used, c.V, c.Eact,
                 c.rbind, c.form_prob, c.bond_energy_cost, self.cat_n,
                 self.theta, self.chir, c.bond_angle, -1.0, False)
+        if c.emit_bonds != 0.0:
+            # EMISSAO PELA LIGACAO (L55): o sitio catalitico e' o polimero.
+            # O numero de fontes e' o numero de ligacoes, que a quimica acabou
+            # de produzir. Nenhuma fonte e' injetada. Tem de vir ANTES do
+            # gradiente (linha seguinte), senao a quimiotaxia le' campo velho.
+            _field_emit_bonds(self.G, c.W, c.H, c.C, self.x, self.bi, self.bj,
+                              self.n_bonds, c.L, DT, c.emit_bonds, self.sp, 1)
         if c.k_bend != 0.0:
             _bend_forces(self.x, c.L, self.bi, self.bj, self.act, self.n_bonds,
                          self.F, c.k_bend, c.bond_angle, c.bend_cap)
