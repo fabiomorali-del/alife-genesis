@@ -196,3 +196,71 @@ laço/área é real e que ela resolveu o que 17 lições não resolveram.
 O controle pareado (mesma densidade, `k_bend` on/off, n=8) está rodando.
 Sem ele, `σ=0.0014` vs `0.7611` é uma diferença entre duas execuções, não um
 efeito medido. **Nada aqui entra como resultado antes desse t.**
+
+---
+
+## §7. Anel auto-gerado e bistabilidade de compartimento (L49, L53-L55)
+
+Escrutinio das duas afirmacoes que sobreviveram ate' a L54 e da que a L55
+derrubou.
+
+### O anel de lipidio em volta do maximo do campo
+
+**CONHECIDO, e antigo.** Nao e' nosso.
+
+| achado | referencia | o que e' |
+|---|---|---|
+| **Adler rings** | Adler, J. (1966), *Science* 153:708 -- e a literatura de quimiotaxia bacteriana que o segue | Bacteria formam um anel discreto ao redor de uma fonte de alimento que elas mesmas depletam. Fora do anel ha' comida; dentro esta' esgotada. E' exatamente a geometria que medimos. |
+| **self-generated gradients** | *Trends in Cell Biology* 2022, S0962-8924(22)00058-7 | Revisao: celulas criam o proprio gradiente degradando o atrativo, ou secretando repelente, ou por "relay". Anel/borda e' a assinatura. |
+| **volcano effect** | Egbert, Barandiaran & Di Paolo, *Behavioral Metabolution*, Artificial Life 18(1), MIT 2012 | Bacterias se acumulam num anel em volta do maximo de recurso. |
+| saturacao de receptor chi(c)=K/(K+c)^2 | arXiv:2603.29807, 2409.20090, 2507.19341, 0709.4171 | Forma padrao da desensitizacao em Keller-Segel. A nossa `_chemotaxis_adapt` e' essa mesma saturacao. |
+
+**O que NAO encontramos:** anel de **lipidio ligado** (polimero com quimica de
+ligacao) em vez de anel de **agentes**. A diferenca fisica e' real -- lipidio
+ligado nao pode nadar, entao o anel so' se forma nos que estao livres, e a
+parte ligada tem de fechar em volta. Mas a geometria do anel nao e' nova, e
+nao reivindicamos.
+
+### Bistabilidade de compartimento (L54)
+
+**CONHECIDO, e a literatura e' mais pessimista que nossos dados.**
+
+| achado | referencia | o que muda para nos |
+|---|---|---|
+| bistabilidade exige volume pequeno e difusao rapida | *Bistability: Requirements on Cell-Volume, Protein Diffusion, and Thermodynamics*, PMC4398428 | Bistabilidade e' **fragil**. Para volumes grandes o sistema perde a comutacao e vira transicao de primeira ordem. Nossos 50/50 sao consistentes com "fragil", nao com "robusto". |
+| dois compartimentos -> multiplos estados estaveis | *Biophysical Journal* S0006-3495(11)00607-2 | 16% dos sistemas de sinalizacao com trafego sao bistaveis; estado e' previsto por balanco de fluxo entre compartimentos. |
+| taxa de troca controla estados estaveis | *Biophysical Journal* S0006-3495(24)00099-7 | Com k_EX=0 os compartimentos evoluem independentes; aumentando k_EX so' dois estados persistem. |
+
+**Nao encontramos:** uma **lei espacial** ligando topologia (numero de regioes
+fechadas) a fracao de sinal preso. Mas veja a L55 -- a nossa tambem nao existe,
+porque `Nint` mede fragmentacao.
+
+### A afirmacao que a L55 mata
+
+`f_in = -0.004 + 0.00237*Nint` com r2=0.49 parecia uma lei. O fatorial 3x3
+mostrou que `Nint` responde a `n_emit` 7.4x mais que a `g_ref` (fisica do
+receptor), e que `sigma0` **cai** enquanto `Nint` sobe. Logo `Nint` conta
+particionamento, nao confinamento -- e a "lei" e' a injecao de emissores
+disfarcada de topologia.
+
+**Nao publicamos isso como lei de escala.** Publicar seria vender uma
+correlacao de proxy como mecanismo.
+
+### Resumo do que e' nosso neste bloco
+
+```
+afirmacao                                    status
+-------------------------------------------  ---------------------------
+anel de lipidio em volta do maximo            CONHECIDO (Adler 1966,
+                                              volcano effect 2012)
+anel de LIPIDIO LIGADO (nao de agentes)       nao encontrado -- mas e'
+                                              variacao de material
+saturacao de receptor como adaptacao          CONHECIDO (Keller-Segel)
+bistabilidade de compartimento                 CONHECIDO (e fragil)
+f_in ~ Nint como lei de escala                 REFUTADO pela L55
+espectro de dilatacao + R como classif.        nosso (L42/L44), ferramenta
+membrana robusta sem campo (t=+13.4)           nosso (L43), resultado solido
+```
+
+O unico resultado deste bloco que sustentaria publicacao e' o **L43** -- e ele
+nao envolve campo nenhum. O resto e' ou conhecido, ou refutado, ou ferramenta.
