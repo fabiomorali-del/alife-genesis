@@ -3409,3 +3409,105 @@ ser injecao -- a L55 continua fechada.
 
 O proximo teste deve ser a curva completa de `emit_bonds` SEM adaptacao, com
 n=8, para saber se `f_in` cresce e satura ou cresce sem limite.
+
+---
+
+## L58. A curva tem PLATO (0.066) e um SEGUNDO REGIME em campo alto (0.113)
+
+L57 deixou duas pendencias: (a) so' um ponto de intensidade, (b) `Nint=30` com
+`sigma0` MEMBRANA quando a L55 dizia que `Nint` alto vinha de fragmentacao.
+
+Curva completa: 8 intensidades x 8 seeds, **sem adaptacao**, populacao fixa.
+64 tarefas em 212s (3.3s/tarefa), 1 falha (seed 9501, emit 4.0, step).
+
+```
+  emit   lig    sig0     sd      R  Nint     f_in      sd      t      G
+  0.00    90  0.3566 0.2102  1.293   0.0   0.0000  0.0000    0.0  0.000
+  0.25    90  0.4109 0.2278  0.744  11.6   0.0383  0.0293   +3.7  0.031
+  0.50    90  0.3096 0.1835  0.553  21.2   0.0784  0.0360   +6.2  0.062
+  1.00    90  0.4414 0.3000  0.707  19.0   0.0645  0.0464   +3.9  0.124
+  2.00    90  0.3148 0.2496  0.790  20.5   0.0551  0.0245   +6.4  0.248
+  4.00    87  0.3749 0.1588  0.580  20.4   0.0619  0.0304   +5.4  0.483
+  8.00    89  0.3406 0.1863  0.615  30.0   0.0711  0.0313   +6.4  0.987
+ 16.00    85  0.7380 0.0889  0.854  40.1   0.1134  0.0385   +8.3  1.882
+```
+
+### A curva nao e' monotona -- e o mergulho e' ruido
+
+```
+  pico (0.50, 0.0784) vs vale (2.00, 0.0551): dif +0.0233, se 0.0154,
+  t=+1.5 -> NAO SIGNIFICATIVO.
+
+  PLATO  de 0.50 a 8.00:  f_in 0.0662 +- 0.0089
+  SALTO  em 16.00:        f_in 0.1134 +- 0.0136
+  salto vs plato:         dif +0.0472, se 0.0140, t=+3.4  SIGNIFICATIVO
+```
+
+Isso refuta a "monotonicidade limpa" que eu escrevi na L56. A L56 tinha 4
+pontos medidos **com** adaptacao (n=6). Sem adaptacao e com 8 pontos, a curva
+satura em ~0.066 e so' dispara num segundo regime.
+
+### Por que satura (fisica)
+
+O campo depositado por uma ligacao difunde com `D=0.35` e decai com 0.02. Uma
+parede de lipidios ligados e' uma **linha de fontes**. A distancia entre fontes
+vizinhas e' ~`l0=0.04`, e o comprimento de difusao e'
+`sqrt(D/decay) = sqrt(0.35/0.02) = 4.18` celulas.
+
+Como a separacao (0.04 em unidades de L=1, com W=96 => ~4 celulas) e' **menor**
+que o comprimento de difusao, os campos das fontes vizinhas se somam e saturam:
+o campo local ja' esta' alto independente de `emit_bonds`. Aumentar
+`emit_bonds` so' engrossa o campo que ja' saturou o gradiente percebido.
+
+O **gradiente** e' que move o lipidio, nao o valor. E o gradiente satura porque
+a parede ja' e' uma linha continua de fontes.
+
+### Por que 16 dispara -- e' um segundo regime, nao o mesmo com mais forca
+
+Em `emit=16`, `sigma0` SOBE para **0.7380** (o MAIOR dos 8 pontos) e `Nint`
+para 40.1 (o maior). `R=0.854`, MEMBRANA.
+
+Isso e' o **oposto** do que a L55 achou. Na L55, `Nint` subia enquanto `sigma0`
+caia (fragmentacao). Aqui `Nint` sobe **junto** com `sigma0`:
+
+```
+  Nint x sigma0 neste regime: rho=-0.095, p=0.8225
+```
+
+Sem correlacao. Portanto: **a fragmentacao da L55 era especifica da injecao de
+emissores, nao propriedade geral de `Nint`.**
+
+Isso fecha a pendencia (b): `Nint=30` com `sigma0` MEMBRANA nao era artefato. A
+L55 estava certa sobre **aquele** desenho e errada em generalizar.
+
+### O que muda no entendimento
+
+Em campo alto a membrana fica **melhor**, nao pior. Explicacao fisica: com
+`emit_bonds=16` o campo e' alto em toda a parede, o gradiente aponta para a
+parede inteira, e o lipidio livre e' soldado em toda a extensao dela -- nao so'
+nos pontos onde por acaso ha' ligacao. A parede engrossa uniformemente.
+
+Em campo baixo (0.5) o campo e' fraco e so' o gradiente local perto das poucas
+ligacoes age: fecha muitos compartimentos pequenos (`Nint 21.2`) mas com parede
+fraca (`sigma0 0.3096`, a MENOR). Isso **e'** fragmentacao.
+
+Logo ha' **dois regimes mecanicos distintos**:
+```
+  campo fraco (0.25-1.0): fecha muito, parede fraca -> Nint alto, sigma0 baixo
+  plato medio (2.0-8.0):  fecha e parede medias, o compromisso
+  campo forte (16.0):     fecha melhor, parede forte -> Nint alto, sigma0 alto
+```
+
+### Estado honesto
+
+```
+  f_in principal: 0.0662 +- 0.0089 (plato) e 0.1134 +- 0.0136 (campo alto)
+  melhor t: +8.3 (emit=16)
+  melhor sigma0: 0.7380 (emit=16) -- acima da REF sem campo (0.3566)
+  controle nulo: f_in 0.0000 exato
+```
+
+**Ainda nao respondido**: 3000 passos e' arbitrario. Em `emit=16` o campo
+`G=1.882` pode estar crescendo sem limite -- nao ha' teste de saturacao
+temporal. Se crescer, `f_in=0.1134` em 3000 passos pode ser maior depois, e a
+membrana pode romper. Esse e' o proximo teste.
