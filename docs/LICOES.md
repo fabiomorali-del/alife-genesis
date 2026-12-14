@@ -4347,3 +4347,137 @@ passos e 6 rodam em paralelo. O smoke de 800 passos (0,8 s/tarefa) mediu
 **outra coisa**: tarefas que convergem cedo abortam o loop, entao o custo por
 tarefa nao e' linear no teto de passos.
 
+
+## L70. `f_in` rodou sem barreira: `k_bar=0` desliga o mecanismo que a metrica deveria medir
+
+Antes de gastar CPU num teste de `decay`, derivei o limite analitico. O limite
+nao existe, e o motivo e' que **o mecanismo estava desligado**.
+
+### A cadeia, lida no codigo
+
+```
+genesis_v1.py:1517   if c.k_bar > 0.0 or c.wall_probe:
+                         self.wall[:] = 0.0
+                         _wall_density(...)
+genesis_v1.py:1140   ka = D * dts * (1.0 - k_bar * wall[a]) / dx2
+```
+
+Dois fatos:
+
+1. Com `k_bar = 0` (default de `probe_curva_estacionaria.py`, e de L58/L61/L64),
+   `wall[]` **nao e' nem preenchido** -- fica todo zero.
+2. Mesmo preenchido, `(1 - 0*wall) = 1` em toda celula: a parede nao reduz nada.
+
+Logo `D_eff = D` em todo lugar. **A membrana nao barra o campo.** `f_in`, que
+conta massa em regioes internas, mede **geometria de fragmentacao**, nao
+compartimentalizacao por barreira.
+
+### E a escala de comprimento confirma
+
+```
+D=0.35, decay=0.02, L=1.0
+ell = sqrt(D/decay) = 4.18        celulas por ell (W=80): 335
+L   = 1.00                        celulas por caixa    :  80
+ell/L = 4.2
+```
+
+O campo decai numa escala 4,2x **maior** que a caixa. Dentro de `L=1` ele e'
+praticamente uniforme, entao a fonte nao cria estrutura espacial -- `f_in`
+nao pode estar medindo um gradiente mantido por parede.
+
+### Isso ja estava previsto na L55, mas ninguem ligou os pontos
+
+L55 mediu `sigma0` caindo de 0.6008 (n_emit=0) para 0.2574 (n_emit=300) e
+chamou de "parede piora com emissao". A L64 mediu `sigma0` **subindo** de volta
+a 0.6043 em emit=16. Se a parede piorasse monotonamente, nao voltaria.
+
+A contradicao nao esta' nos dados: esta' em interpretar `sigma0`/`f_in` como
+medidas de barreira num sistema onde `k_bar=0` remove a barreira.
+
+### Regra (reforco da L18, agora com nome)
+Antes de rodar qualquer metrica de "confinamento", imprimir o coeficiente que
+implementa o confinamento. Aqui: `1-k_bar*wall`, com `k_bar=0` -> 1.000.
+**Se o parametro que liga o mecanismo esta' no valor que o desliga, a metrica
+nao mede o mecanismo.** Nao e' suficiente o mecanismo "existir no codigo".
+
+### O teste que decide
+`k_bar=0.99` reduz a condutividade de face de 0.2000 para 0.0020 (fator 100,
+estavel: k<=0.25). Rodando 8 intensidades x 3 seeds, W=80.
+
+- Se `f_in` mudar: a metrica responde a barreira, e L64 sem barreira nao fala
+  de compartimento.
+- Se `f_in` nao mudar: "interior fechado" e' geometrico puro, independente
+  de permeabilidade -- e a L55 estava certa por outro caminho.
+
+
+## L71. `k_bar=0.99` NAO move `f_in` -- e isso fecha a questao do compartimento
+
+O teste da L70. `k_bar=0.99` reduz a condutividade de face 100x (0.2000 ->
+0.0020, estavel). 8 intensidades x 3 seeds, W=80, 24 tarefas, 2078 s,
+0 falhas, 3/3 convergencia.
+
+```
+  emit   f_in k=0   f_in k=.99   razao   t_Welch   sig
+  0.25     0.0065      0.0054     0.83    -0.23    nao
+  0.50     0.0128      0.0061     0.48    -0.72    nao
+  1.00     0.0224      0.0343     1.53    +0.55    nao
+  2.00     0.0765      0.0648     0.85    -0.23    nao
+  4.00     0.0198      0.0319     1.61    +0.86    nao
+  8.00     0.0331      0.0479     1.45    +0.51    nao
+ 16.00     0.0284      0.0362     1.27    +0.77    nao
+0/7 significativas; razoes entre 0.48 e 1.61 (spread 3.4x, sem direcao)
+Spearman k99: rho=+0.679 p=0.1095  (mesma forma da curva, mesmo ruido)
+```
+
+Bloquear a barreira em 100x **nao muda** quanto sinal fica dentro. Portanto
+`f_in` **nao mede barreira de permeabilidade**. Mede geometria: quantas regioes
+fechadas a malha de ligacoes delimitou, e quanta massa cai nelas por estar o
+campo praticamente uniforme (`ell/L = 4.2`).
+
+### Mas `Nint` e `sig0` reagem -- e na ordem invertida
+
+```
+  emit   Nint k=0  Nint k=.99    sig0 k=0  sig0 k=.99
+  0.25       3.3        3.0        0.3826     0.4775
+  0.50       5.5        5.7        0.3775     0.2265
+  1.00       6.5        8.7        0.5099     0.4775
+  2.00      10.8        7.3        0.4981     0.4342
+  4.00       6.8       12.3        0.4376     0.3484
+  8.00      12.3       21.7        0.4306     0.3248
+ 16.00      13.2       25.7        0.6048     0.2798
+media Nint:  8.3       12.1  (1.4x)      -- sig0 despenca de 0.60 para 0.28
+```
+
+`k_bar` alto **aumenta** `Nint` (1.4x) e **derruba** `sig0` no regime alto.
+A leitura: a barreira impede o nutriente de circular, o sistema nao se
+reorganiza, e fragmenta mais (mais regioes fechadas, piores). E' coerente com
+a L55 ("Nint conta cacos"), agora com a causa: **Nint sobe porque o sistema
+para de se organizar, nao porque aprendeu a compartimentalizar.**
+
+### O que isto fecha
+
+```
+L53  compartimento com sinal dentro?    SIM em 1 braco (f_in=0.0325, 50% seeds)
+L54  o que controla a magnitude?        Nint (bimodal, 50%)
+L55  o que controla Nint?               n_emit -> GEOMETRICO, sem mecanismo
+L70  o instrumento media barreira?      NAO: k_bar=0 desliga a barreira
+L71  ligar a barreira muda f_in?        NAO (0/7, 100x de bloqueio)
+```
+
+A linha fecha **NEGATIVA e completa**. Nao ha' compartimento mediado por
+permeabilidade neste sistema, e nao ha' como haver: o comprimento de difusao
+(4.18) excede a caixa (1.0), entao o campo nao tem estrutura espacial para
+ser confinada. Para que `f_in` significasse algo, seria preciso
+`decay >= D/L^2 = 0.35`, isto e' ~18x o valor usado.
+
+### Predicao falsificavel (nao testada)
+Com `decay = 0.35` (ou seja `ell ~ L`), o campo passa a ter estrutura na escala
+da caixa e `k_bar` deve mover `f_in` de forma mensuravel. Se mesmo la' nao
+mover, a metrica e' geometrica em qualquer regime e deve ser descartada.
+
+### Regra
+Uma metrica de confinamento precisa de um **comprimento de confinamento menor
+que o dominio**. Antes de medir `f_in`, calcular `sqrt(D/decay)` e comparar
+com `L`. Se for maior, o campo nao esta' confinado por nada -- a metrica mede
+recorte geometrico do campo uniforme.
+
