@@ -4481,3 +4481,62 @@ que o dominio**. Antes de medir `f_in`, calcular `sqrt(D/decay)` e comparar
 com `L`. Se for maior, o campo nao esta' confinado por nada -- a metrica mede
 recorte geometrico do campo uniforme.
 
+
+## L72. `decay=0.35` nao salva `f_in`: a metrica esta' morta, e o pre-registro acertou
+
+Previsao registrada ANTES (confianca H0 55% / H1 45%): com `ell/L = 1.00` o
+campo ganha estrutura na escala da caixa e `f_in` passaria a responder a
+`k_bar`. Criterio: >=3 de 7 significativas mantem a metrica; 0-1 aposenta.
+
+```
+decay=0.35, W=80, 3 seeds, ell/L=1.00
+  emit   f_in k=0   f_in k=.99   razao      t   sig
+  0.25     0.0078      0.0173     2.22   +0.75  nao
+  0.50     0.0585      0.0277     0.47   -0.90  nao
+  1.00     0.0024      0.0230     9.58   +1.48  nao
+  2.00     0.0081      0.0078     0.96   -0.05  nao
+  4.00     0.0167      0.0370     2.22   +0.61  nao
+  8.00     0.0084      0.0259     3.08   +1.87  nao
+ 16.00     0.0330      0.0300     0.91   -0.66  nao
+0/7 significativas.
+```
+
+A previsao especifica de H1 ("emit>=4 com efeito >= 2 sd") falhou nas tres
+intensidades: emit=4 `FALHOU`, emit=8 `FALHOU`, emit=16 `FALHOU`.
+
+### O que isto fecha, definitivamente
+
+```
+k_bar=0.02 (uniforme):  0/7   -> nao mede barreira (campo sem estrutura)
+k_bar=0.99 (100x):      0/7   -> barreira ligada nao muda f_in
+decay=0.35  (ell=L):    0/7   -> nem com estrutura espacial na escala certa
+```
+
+Tres regimes, tres vezes zero. **`f_in` nao mede confinamento em regime algum.**
+E' uma razao de massa sobre uma particao geometrica; ela muda quando a
+geometria muda e nao muda quando a fisica de transporte muda.
+
+### Por que o pre-registro valeu a pena
+Eu dei 45% para "a metrica se salva". Se eu tivesse escrito a conclusao depois
+de ver os numeros, a tentacao de dizer "tendencia positiva em emit=1 (razao
+9.58x!) e emit=8 (rho +0.667)" seria enorme. As razoes **sao** grandes em dois
+pontos -- e sao ruido, com t=+1.48 e +1.87, porque o sd e' da mesma ordem da
+media. O pre-registro e' o que impede essa leitura.
+
+### Custo total da linha (para o registro de honestidade)
+
+
+```
+experimento                        tarefas   parede    veredito
+L67  grid W=80                     48        4604 s    inconclusivo (MDE 248%)
+L71  k_bar=0.99, decay=0.02        24        2078 s    negativo
+L72  decay=0.35, k_bar=0 e 0.99    48        1416 s    negativo
+total                              120       8098 s    ~2,25 h de maquina, 0 achado
+```
+
+### Regra final
+Uma metrica sem verificador independente e' uma metrica que nao pode ser
+refutada por construcao -- so' por acumulo de nulos. 120 tarefas para concluir
+"nao mede nada" e' o preco de nao ter, desde o inicio, um criterio externo ao
+proprio sistema.
+
