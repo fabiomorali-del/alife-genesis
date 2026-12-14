@@ -3704,3 +3704,153 @@ Repetir a curva de `emit_bonds` **medindo o tempo de relaxacao de cada celula**,
 e comparar todas no MESMO estado estacionario (ex.: `G_total/G_eq > 0.95`), nao
 no mesmo numero de passos. Se a curva mantiver o plato e o salto, o resultado
 sobrevive. Se sumir, o plato era transiente.
+
+---
+
+## L61. O plato da L58 morreu -- e o culpado e' um bug de 16384x na difusao
+
+Duas coisas foram medidas neste teste. Uma refuta a L58. A outra e' maior que
+todas as licoes anteriores: **o campo nunca difundiu neste projeto.**
+
+### 1. A curva no ESTADO ESTACIONARIO
+
+A L58 mediu a curva de `emit_bonds` em 3000 passos. A L60 mostrou que 3000
+passos era transiente: com `emit=16` o campo estava a 0.39 do equilibrio.
+Comparar celulas em fases diferentes de relaxacao e' comparar coisas diferentes.
+
+Aqui cada celula roda ate' `G_total/G_eq > 0.95`, com teto de 40000 passos.
+48 tarefas, 2492s (52s/tarefa, 16 procs). 4 falhas preservadas (1+1+2).
+
+```
+  emit   n  fal  t_relax  conv   G_eq    sig0      R  Nint     f_in      sd      classe
+  0.00   6    0    40000 0/6    0.00  0.4882  1.146   0.0   0.0000  0.0000    MEMBRANA
+  0.25   5    1    30500 5/5    0.95  0.2267  0.441  13.4   0.0499  0.0168      ESPUMA
+  0.50   5    1    30500 5/5    0.95  0.1846  0.474  12.0   0.0451  0.0223   TRANSIÇÃO
+  1.00   4    2    30500 4/4    0.95  0.1616  0.564  12.0   0.0393  0.0112    MEMBRANA
+  2.00   6    0    30500 6/6    0.95  0.2693  0.540  16.7   0.0434  0.0244   TRANSIÇÃO
+  4.00   6    0    30500 6/6    0.95  0.4675  0.651  29.8   0.0785  0.0242    MEMBRANA
+  8.00   6    0    30500 6/6    0.95  0.6696  0.761  45.0   0.1385  0.0377    MEMBRANA
+ 16.00   6    0    30500 6/6    0.95  0.5186  1.042  37.7   0.1196  0.0648    MEMBRANA
+```
+
+Todas as celulas com `emit>0` convergiram para `G_eq>0.95` em 30500 passos.
+O valor e' identico para todas as intensidades, como a formula manda:
+a constante de tempo e' `1/decay` e nao depende de `emit`.
+
+### 2. O que sobreviveu e o que morreu
+
+```
+L58 (3000 passos)  0.0000 0.0383 0.0784 0.0645 0.0551 0.0619 0.0711 0.1134
+L61 (estacionario) 0.0000 0.0499 0.0451 0.0393 0.0434 0.0785 0.1385 0.1196
+```
+
+**SOBREVIVEU** -- a tendencia monotonica:
+```
+  monotonia: rho=+0.762 p=0.028   (L58 tinha rho=+0.690 p=0.058, pior)
+  emit 0.25-1.0: media 0.0448
+  emit 4-16:     media 0.1122  (+151%)
+```
+`f_in` cresce com `emit_bonds`. Isso e' real e agora esta' medido no
+regime estacionario, nao num transiente.
+
+**MORREU** -- o PLATO. A L58 reportou patamar de `0.0662 +- 0.0089` entre
+0.5 e 8. No estacionario, o mesmo intervalo tem media 0.0690 mas amplitude
+0.0992, **4.26x maior**. E as celulas nao sao planas: 0.0451, 0.0393, 0.0434,
+0.0785, 0.1385. Variacao de 3.5x dentro do suposto plato.
+
+**MORREU** -- o pico em 0.50. A L58 dizia que `emit=0.50` era o maximo (0.0784).
+Na L61 e' o **minimo local** (0.0451). O sinal entre 0.25 e 0.50 **inverteu**:
+L58 `+0.0401`, L61 `-0.0048`.
+
+**MORREU** -- o "segundo regime" em 16. A L58 viu salto em `emit=16`. Na L61,
+`emit=8` (0.1385) **supera** `emit=16` (0.1196). Nao ha' segundo regime:
+ha' saturacao e depois ruido. O `sd` de 16 e' 0.0648, o maior de todos.
+
+### 3. O bug que explica tudo: `coef = D*dts` sem `/dx^2`
+
+Enquanto media o gargalo (a difusao era 66% do `step`), comparei o solver
+explicito contra um espectral exato e os picos divergiram 27x. Fui checar
+quem estava certo e descobri que **o explicito quase nao difunde**:
+
+```python
+coef = D * dts        # a fisica pede D*dts/dx^2
+```
+
+Com `L=1`, `W=96`, `dx=1.04e-2`:
+```
+  D configurado            = 0.35
+  "nsub" calculado          = 81   (a formula ASSUME unidades fisicas)
+  coeficiente correto       = 0.1991  (perto do r_CFL=0.2, como esperado)
+  coeficiente usado         = 2.16e-05
+  fator faltando            = 1/dx^2 = 9216
+  D_eff real                = D*dx^2 = 3.8e-05   -> 9216x menor
+```
+
+Comprimento de difusao `sqrt(4*D_eff*t)`:
+```
+  D=0.35, t=3000   : fisico 4.58 (440 celulas) | real 0.048 (4.6 celulas)
+  D=0.02, t=10000  : fisico 2.00 (192 celulas) | real 0.021 (2.0 celulas)
+```
+
+**O campo nunca difundiu. Ele pinta a celula da ligacao e fica la.**
+O `D=0.35` do probe e' 3.8e-05. O `_diffuse` faz 81 subpassos com uma
+condutividade 9216x menor que a pretendida -- 81 subpassos para nada.
+
+Verificacao corroborante: `nsub` calculado por `dt/dx^2` da' sempre
+`r_CFL ≈ 0.18-0.20`. Se o `coef` fosse `D*dts/dx^2`, o r ficaria exatamente
+em 0.2 -- o que prova que a formula do `nsub` assume a versao **correta**
+e o `coef` e' que esta' errado. As duas metades do codigo discordam.
+
+E o bug e' **original**, nao regressao: `git show 5f4b80b:genesis_v1.py`
+("Fase 1") ja' tinha `coef = D * dts`. Passou por L29, L30, L60 sem ser visto.
+A L29 escreveu "k_bar nao pode separar" -- investigacao inteira sobre um
+campo que nao difundia.
+
+### 4. O que isso invalida
+
+Nao invalida as L53-L58 como **observacoes**: os numeros de `f_in`, `Nint`,
+`sig0` foram gerados por um universo onde o sinal e' local. Nesse universo
+limitado, a conclusao "sinal dentro do compartimento" continua sendo o que
+foi medido.
+
+O que **nao** se pode dizer mais:
+- que o mecanismo e' quimiotaxia (nao ha' gradiente: o campo e' um pico local)
+- que `emit_bonds=16` e' um segundo regime
+- que existe plato de 0.066
+- que a curva mede o balanco emissao-difusao (nunca houve difusao)
+
+E a L60 (equilibrio `n_bonds*emit/decay=64000`) tambem precisa de revisao:
+o equilibrio medido (60795 em 30000 passos) foi obtido **sem difusao**.
+Com difusao real o balanco e' espacial e o valor muda.
+
+### 5. A licao
+
+**Um bug dimensional de uma linha sobreviveu a 61 licoes porque nunca foi
+testado contra uma solucao analitica.**
+
+O teste que teria pego isso em 5 minutos: injetar um modo de Fourier puro e
+comparar a atenuacao com `exp(-D*k^2*t)`. O espectral acertou 0.00%; o
+explicito deu 0.9999 quando o exato era 0.2514 -- erro de +298% no modo k=(1,1).
+
+Regra: **todo operador de transporte precisa de um teste de modo proprio
+contra a solucao exata antes de ser usado em qualquer experimento.** Nao
+basta conservar massa -- o esquema anterior conservava massa (razao 1.0000)
+e ainda assim fazia a fisica errada, porque com `D_eff` quase zero nao ha'
+fluxo a violar.
+
+### 6. Correcao pendente
+
+`_diffuse` precisa de `k = D*dts/dx2` na condutividade de face. Mas isso
+**ativa o CFL de verdade**: com `D=0.35` e `nsub=81` o r fica em 0.199, ainda
+estavel. Com `D=0.02` e `nsub=5`, idem. A estrutura de `nsub` ja' esta' certa;
+so' o coeficiente esta' errado.
+
+Depois da correcao, **toda a linha L53-L61 tem de ser re-executada**. Os
+numeros vao mudar, e a direcao da mudanca e' previsivel: o campo passa a
+se espalhar por centenas de celulas em vez de 2, o que **destroi** as
+estruturas locais que a metrica estava detectando num campo quase estatico.
+A hipotese a testar: `f_in` cai para perto do nulo, porque um campo que
+difunde de verdade nao respeita parede sem `k_bar`.
+
+Ver `difusao_espectral.py` (operador exato, 26.4x mais rapido, usado como
+oraculo de teste) e `probe_espectral_vs_explicito.py`.
