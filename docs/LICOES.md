@@ -4249,3 +4249,66 @@ produzem resultados que parecem bons.** Por isso:
 O gargalo do projeto não é gerar hipóteses — é que cada hipótese custa horas de
 CPU para ser refutada, e a sessão refutou três em ~10 h de máquina. Esse é o
 número que precisa crescer.
+
+## L67. Auditoria de grid da L64: INCONCLUSIVA por falta de poder, nao por resultado
+
+`probe_curva_estacionaria.py` ganhou `--D`, `--decay`, `--k-bar` (antes fixos no
+codigo). Com `L=1.0` fixo e `N=1500` fixo, variar `W` e' refinamento genuino:
+densidade constante, so' a resolucao do campo muda.
+
+```
+W    n  f_in(emit=0.25/0.5/1/2/4/8/16)                        conv  rho     p(exato)
+ 80  6  0.0065 0.0128 0.0224 0.0765 0.0198 0.0331 0.0284       6/6  +0.786  0.0279
+ 96  6  0.0093 0.0104 0.0074 0.0144 0.0102 0.0232 0.0315       6/6  +0.833  0.0154
+```
+
+Por intensidade, Welch com n=6/grid: **0/7 significativas** (|t| max = 1,61).
+
+### Por que isso NAO e' invariante
+
+As razoes W80/W96 vao de 0,70 a 5,31 (spread 7,6x). Mas o teste nao tem poder
+para decidir: a minima diferenca detectavel a 80% de poder e'
+
+```
+emit   MDE      media W96   mudanca minima detectavel
+0.25   0.0118   0.0093      127%
+0.50   0.0258   0.0104      248%
+1.00   0.0353   0.0074      477%
+2.00   0.1077   0.0144      748%
+4.00   0.0297   0.0102      291%
+8.00   0.0259   0.0232      112%
+16.00  0.0248   0.0315       79%
+mediana: 248%
+```
+
+Com n=6 so' detectaria o grid mudando `f_in` em 79%-748%. Nenhum teste de
+invariancia com esse poder pode dar veredito. O resultado correto e'
+**INCONCLUSIVO**, nao "invariante".
+
+### Regra
+Antes de rodar um teste de invariancia, calcular o MDE a partir dos `sd` ja'
+conhecidos. Se MDE/media > 50%, o teste nao vale a CPU -- aumentar n ou mudar
+de metrica primeiro.
+
+## L68. O p-value da L64 estava otimista: usar permutacao exata em n<=9
+
+A L64 reportou `rho=+0.833 p=0.0102` (aproximacao assintotica, t de Student).
+O teste exato por enumeracao das 40320 permutacoes da'
+
+```
+W=96: rho=+0.8333  p exato=0.0154   (620/40320 permutacoes com |rho|>=0.833)
+W=80: rho=+0.7857  p exato=0.0279
+```
+
+A assintotica **subestima** o p em 1,5x com n=8. A conclusao sobrevive (ambos
+< 0,05), mas o numero publicado estava errado.
+
+### Regra
+`n<=9`: p por permutacao exata (40320 ou 362880, instantaneo). `n>9`: reportar
+que e' aproximacao. Nunca citar p assintotico de n=8 como se fosse exato.
+
+### Corolario: remover o ponto de f_in=0 nao fortalece o resultado
+Sem `emit=0` (que tem f_in=0 por construcao), o n cai para 7 e o p **piora**
+para W=96 (0,136), embora melhore para W=80 (0,033). O `emit=0` e' ponto
+legitimo -- nao e' outlier, e' o controle nulo. Mante-lo.
+

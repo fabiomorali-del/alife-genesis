@@ -22,7 +22,7 @@ import numpy as np
 
 
 def trabalho(arg):
-    seed, eb, maxsteps, grid, tol = arg
+    seed, eb, maxsteps, grid, tol, decay, D, k_bar = arg
     import math
     import genesis_v1 as G
     from scipy import ndimage
@@ -48,8 +48,9 @@ def trabalho(arg):
         cfg.rad_base = 0.0
         cfg.rad_pattern = 0.0
         cfg.cons_mult = np.zeros(6)
-        cfg.D = 0.35
-        cfg.decay = 0.02
+        cfg.D = D
+        cfg.decay = decay
+        cfg.k_bar = k_bar
         cfg.chi = 2.0 if eb > 0 else 0.0
         cfg.chi_adapt = 0.0
         cfg.g_ref = 1.5
@@ -121,13 +122,17 @@ def main():
     ap.add_argument("--grid", type=int, default=96)
     ap.add_argument("--nproc", type=int, default=16)
     ap.add_argument("--tol", type=float, default=0.95)
+    ap.add_argument("--decay", type=float, default=0.02)
+    ap.add_argument("--D", type=float, default=0.35)
+    ap.add_argument("--k-bar", dest="k_bar", type=float, default=0.0)
     a = ap.parse_args()
 
     ebs = [0.0, 0.25, 0.5, 1.0, 2.0, 4.0, 8.0, 16.0]
-    tarefas = [(9500 + s, eb, a.maxsteps, a.grid, a.tol)
+    tarefas = [(9500 + s, eb, a.maxsteps, a.grid, a.tol, a.decay, a.D, a.k_bar)
                for eb in ebs for s in range(a.seeds)]
     print("CURVA NO ESTADO ESTACIONARIO (G_total/G_eq > %.2f)" % a.tol)
     print(f"{len(ebs)} intensidades x {a.seeds} seeds, teto {a.maxsteps} passos")
+    print(f"grid={a.grid}  D={a.D}  decay={a.decay}  k_bar={a.k_bar}")
     print()
 
     t0 = time.time()
