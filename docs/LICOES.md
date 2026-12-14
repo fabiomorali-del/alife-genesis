@@ -2750,3 +2750,81 @@ gradiente e forma o anel (sem ligar). Outra liga e forma a parede SOBRE o
 anel que a primeira criou, por afinidade quimica ao sitio de acumulo -- nao
 por quimiotaxia propria. Isso e' arquitetura de duas populacoes, e e' o que
 qualquer celula faz.
+
+---
+
+## L51. REFUTADO: duas populacoes tambem nao cercam a sonda
+
+Terceira tentativa da mesma estrutura (L48 fatorial 2, L50 fatorial 3, L51
+duas populacoes). Nenhuma produziu parede fechada em volta de uma fonte.
+
+### O desenho
+
+Especie 1 "sonda": `chi>0` com adaptacao, `V=0` (nada liga) -- deveria formar
+anel de materia livre em `G=g_ref`.
+Especie 2 "construtor": `V=2` (liga), repelido do maximo (`chi<0`) -- deveria
+formar parede na periferia. A sonda preservada dentro.
+
+### O resultado (rbreak=0.20, 1400 passos, 3 seeds, grid 64)
+
+```
+      braco    sig0      R  Nint  f_sinal  f_sonda      classe
+      sonda  0.0000  0.000   0.0   0.0000   0.0000       VAZIO
+ construtor  0.0226  5.679   9.7   0.0121   0.0000      ABERTO
+      ambos  0.0159 27.626   8.0   0.0068   0.0067      ABERTO
+```
+
+`f_sonda = 0.0067`: 0.7% da sonda dentro de compartimento. **NAO CONFIRMADO.**
+
+### Tres defeitos meus neste probe, todos de desenho
+
+1. O braco "construtor" tem `n_sonda=0`, logo `f_sonda=0` **por construcao**.
+   Nao e' um controle valido -- o numero nao significa nada.
+
+2. O construtor repelido nao vai para a periferia do anel da sonda: ele foge
+   do maximo e vai para onde `G` e' MAIS BAIXO, que e' o canto mais longe.
+   "Repelido do maximo" e "na periferia do anel" nao sao a mesma geometria --
+   confundi as duas.
+
+3. A forca do construtor foi aplicada somando em `u.v` DEPOIS do `step`
+   (hack), nao dentro do motor. Fisica diferente do resto e nao reproduzivel
+   como mecanismo.
+
+### O que isso fecha
+
+Tres arquiteturas testadas, todas refutadas com diagnostico:
+
+```
+  L48  curvatura + ciclo            -> sinergia -0.006
+  L50  curvatura + ciclo + adapt    -> sinergia -0.0016, sigma0<=0.051
+  L51  duas populacoes              -> f_sonda 0.007
+```
+
+Nao vou tentar uma quarta variacao do mesmo tema. O padrao nos tres fracassos
+e' constante e informativo: **eu tento fazer o CAMPO posicionar a ESTRUTURA.**
+
+O campo e' escalar e suave. A estrutura que fecha (por curvatura) e' uma curva
+fechada. Um campo escalar nao tem preferencia por curvas fechadas: ele tem
+preferencia por PONTOS (maximos) e, com adaptacao, por CIRCULOS DE NIVEL
+`G = g_ref`.
+
+O circulo de nivel **e'** um anel fechado. O problema nunca foi a geometria do
+campo -- foi que o material que precisa fechar (cadeia polimerizada) nao pode
+seguir o nivel de `G`, porque esta' preso aos vizinhos. E o material que pode
+seguir o nivel de `G` (livre) nao forma parede.
+
+### O que continua de pe'
+
+```
+L43   membrana vs aberto, t=+13.4 (k_bend unica variavel)   DE PE'
+L44   classificacao invariante de grid, checklist 5/5       DE PE'
+L42   espectro de dilatacao: mede robustez, 3/3 validado     DE PE'
+L49   adaptacao leva caroco a anel (volcano effect, 2012)   DE PE' mas conhecido
+```
+
+**Compartimentacao por curvatura espontanea: SIM.**
+**Compartimento cercando uma fonte de sinal: NAO.**
+
+Essa e' a fronteira real do motor, e ela e' fisica, nao de parametro: um
+material so' nao pode ser livre (seguir o campo) e polimerizado (fechar
+membrana).
