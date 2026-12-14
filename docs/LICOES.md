@@ -4312,3 +4312,38 @@ Sem `emit=0` (que tem f_in=0 por construcao), o n cai para 7 e o p **piora**
 para W=96 (0,136), embora melhore para W=80 (0,033). O `emit=0` e' ponto
 legitimo -- nao e' outlier, e' o controle nulo. Mante-lo.
 
+
+## L69. CPU/REAL separa "lento" de "bloqueado" -- e o diagnostico que eu dei primeiro estava errado
+
+Um processo de calibracao (1 tarefa, `nproc=1`, 40000 passos) rodou 900 s de
+parede queimando so' **3,41 s de CPU**. Concluí "lock do numba". Errado: rodei
+os mesmos comandos com a maquina vazia e ambos computaram normalmente.
+
+```
+condicao                                     REAL     CPU    CPU/REAL  veredito
+a) nproc=1,  2000 passos, maquina vazia     232,30s  244,0s    1,05    computa
+b) nproc=1,   500 passos, maquina vazia      59,31s   70,9s    1,20    computa
+c) nproc=1, 40000 passos, pool de 6 ativo      900s    3,41s   0,004    BLOQUEADO
+```
+
+`timeout` na frente do comando NAO foi a causa (b prova). O codigo NAO e' a
+causa (a prova). A unica variavel que mudou em (c) foi o pool de 6 rodando.
+
+### Regra
+Antes de nomear um mecanismo ("lock", "cache miss", "GIL"), medir **CPU/REAL**:
+
+- `CPU/REAL ~ 1` -> computando; o problema e' custo.
+- `CPU/REAL ~ 0` -> bloqueado; o problema e' contencao ou espera.
+
+Sem essa razao, "lento" e "travado" sao indistinguiveis e qualquer diagnostico
+de mecanismo e' chute. Corolario: **nunca rodar um job de calibracao enquanto
+outro pool do mesmo modulo esta' ativo** -- o numero que sai nao e' o custo da
+tarefa, e' o custo da contencao.
+
+### E o custo real de W=80 (medido, sem contencao)
+`2000 passos -> 232 s`; extrapolando para 40000 passos: **~4640 s/tarefa**.
+O pool de 6 fez 48 tarefas em 4604 s porque a maioria converge em 30500
+passos e 6 rodam em paralelo. O smoke de 800 passos (0,8 s/tarefa) mediu
+**outra coisa**: tarefas que convergem cedo abortam o loop, entao o custo por
+tarefa nao e' linear no teto de passos.
+
