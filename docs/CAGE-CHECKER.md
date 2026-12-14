@@ -1,6 +1,114 @@
-# Verificador de girth compilado — gargalo que o próprio autor marcou como "Untried"
+# Verificador de girth compilado — resultado NEGATIVO no regime que importa
 
 Data: 2026-12-14. Alvo: `leapsinbounds.org` / `github.com/daniel-munro/leaps-in-bounds`.
+
+## Veredito, primeiro
+
+`[FATO]` O `girth_cli.c` é **correto** (18/18 contra o checker oficial) e é
+**127× mais rápido** em grafos aleatórios esparsos com `n = 100 000`.
+
+`[FATO]` No grafo do certificado real (`cage-16-10`, 2 072 062 vértices,
+16-regular, girth 10), o `girth_cli` **não terminou em 2 h de parede**
+(3158 min de CPU, ~18 núcleos efetivos) e foi abortado.
+
+`[CÁLCULO]` O custo esperado era **48,8 h de CPU** — consistente com o
+observado, e **pior** que as 13,6 h do checker oficial.
+
+`[CONCLUSÃO]` A otimização **falhou no caso que motivou o trabalho**. O ganho
+de 127× era artefato do regime de poda, não do algoritmo.
+
+## Por que o 127× não se transfere
+
+O BFS por camadas expande até `2d + 1 >= best`. Em grafo aleatório `k`-regular
+com `n = 100 000`, o girth é 3–4, então `best` cai para 3 quase imediatamente e
+a poda corta a BFS no primeiro nível. O custo vira `O(n · k)`.
+
+Em grafo com girth 10, `best = 11` e a expansão vai até `d = 5`. Em um expander
+16-regular, o número de vértices a distância ≤ 5 é
+`1 + 16 + 16·15 + 16·15² + 16·15³ + 16·15⁴ ≈ 7,6 × 10⁵`, que **excede `n`** —
+ou seja, cada raiz visita o grafo praticamente inteiro. Custo:
+`O(n² · k) ≈ 6,9 × 10¹³` operações.
+
+A economia de memória (CSR em vez de tabela `d × n`) reduz o *footprint*, mas
+**não reduz o número de operações**. E o checker oficial, embora gaste mais
+memória, processa **64 raízes por palavra de 64 bits** — uma vantagem de 64×
+que eu simplesmente não tinha. Por isso ele faz 13,6 h e eu não fiz em 2 h com
+18 núcleos.
+
+## O que o teste de acurácia ainda vale
+
+18/18 casos corretos contra o checker oficial, incluindo cages de girth 5, 6, 7
+e 8 (`n` de 67 a 4290). Corrigiu um bug real: a formulação ingênua
+("ciclo quando `w` já visitado") devolve `GIRTH 2` para qualquer grafo, porque
+`u → pai → u` reutiliza a aresta. A detecção correta é por camadas:
+
+- `w` na mesma camada que `u` → ciclo `2d+1`
+- `w` marcado para a camada `d+1` → ciclo `2d+2`
+- `w` na camada `d-1` → é o pai, ignorar
+
+## Progresso após esta nota
+
+Checagem do SHA256: o `.s6` que gerei tem hash
+`5529738930ff3229a8ee3b0b4c2d4dca532a67d50d395704a78b38ed48929029`, **idêntico**
+ao `output_sha256` do certificado oficial. O grafo testado era o real, não um
+substituto.
+
+O que restaria para vencer o oficial é combinar **as duas** dimensões:
+bit-paralelismo (64 raízes por palavra) **e** threads. Isso foi implementado
+(`girth_paralelo.py`) e **também falhou** — ver abaixo.
+
+### Segunda tentativa: bit-paralelo + threads (também negativa)
+
+`girth_paralelo.py` faz o mesmo BFS bit-paralelo do checker oficial, distribuindo
+faixas de raízes entre 36 processos. Acurácia: **12/12** contra o oficial
+(cages girth 5–9, n de 67 a 17 600), sem uma divergência.
+
+No grafo do certificado (n = 2 072 062, girth 10):
+
+| tentativa | CPU acumulada | veredito |
+|---|---|---|
+| `girth_cli.c` (CSR, OpenMP) | 3 158 min ≈ 53 h-CPU em 2 h de parede | abortado |
+| `girth_paralelo.py` (bit + 36 procs) | ~163 min × 30 núcleos ≈ **81 h-CPU** | abortado |
+| oficial (referência) | **13,6 h-CPU**, single-thread | aceito pelo repo |
+
+**Paralelizar piorou em CPU.** O motivo é medido, não suposto: a tabela de
+vizinhos que o algoritmo bit-paralelo exige é `(grau_max = 16, n)` `int64` =
+0,27 GB **por worker**. Com 36 workers são **9,5 GB** de tabela, e nenhuma
+cópia cabe nos 32 MB de L3 — cada `np.take(layer, row)` é um cache miss
+garantido. O CSR equivalente ocupa 0,55 GB, mas não permite o bit-paralelismo
+que dá os 64× ao oficial.
+
+Conclusão: neste problema, **threads não compram nada** porque o fator limitante
+é localidade de memória, não núcleos ociosos. O checker oficial em 13,6 h é
+difícil de bater por essa via.
+
+### A via que ainda pode funcionar (não testada)
+
+Atacar o número de **operações**, não a constante. Duas ideias, ambas
+`[HIPÓTESE]`:
+
+1. **Certificado de girth em vez de BFS.** Provar `girth ≥ g` exibindo uma
+   estrutura verificável (potenciais, cobertura por bolas disjuntas), como se
+   faz em lower bounds de códigos. Reduz a verificação a uma soma local.
+
+2. **Verificar a construção, não o grafo.** O `cage-16-10` não é arbitrário: é
+   um splice de `H_1(16)` com matchings explícitos. Verificar o girth da base e
+   provar que o splice preserva girth custa `O(tamanho da base)`, não `O(n²)`.
+   Isso muda a classe de complexidade — é a única via que ataca o gargalo de
+   frente.
+
+Nenhuma das duas foi implementada.
+
+
+## O que a documentação anterior dizia (corrigido)
+
+A versão anterior deste arquivo afirmava, com base na tabela de grafos
+aleatórios, que o ganho "cresce com n" e extrapolava "da ordem de minutos" para
+`n = 2M`. **Essa extrapolação estava errada**: ela supunha que o regime de poda
+(girth 3–4) continuaria valendo, e no grafo do certificado o girth é 10. A
+tabela de 127× é verdadeira para o regime medido e **não se generaliza**. Foi
+substituída pelo resultado medido acima.
+
 
 ## O gargalo, nas palavras do autor
 

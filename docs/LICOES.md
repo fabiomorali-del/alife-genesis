@@ -3854,7 +3854,7 @@ difunde de verdade nao respeita parede sem `k_bar`.
 
 Ver `difusao_espectral.py` (operador exato, 26.4x mais rapido, usado como
 oraculo de teste) e `probe_espectral_vs_explicito.py`.
-# L62 — dois experimentos inválidos produzidos por "sucesso" silencioso
+## L62.  dois experimentos inválidos produzidos por "sucesso" silencioso
 
 Data: 2026-12-14. Contexto: três processos em background "completaram com exit 0"
 e entregaram resultados. Dois desses resultados eram inválidos. Nenhum dos dois
@@ -3932,7 +3932,7 @@ Re-execucao lancada:
 
 Nenhuma conclusao sobre L61 ou sobre equivalencia espectral-explicito vale ate
 esses dois arquivos serem lidos e comparados com os antigos.
-# L63 — espectral vs explícito: agora é uma medida, e a resposta é "indistinguíveis"
+## L63.  espectral vs explícito: agora é uma medida, e a resposta é "indistinguíveis"
 
 Data: 2026-12-14. Terceira tentativa. As duas primeiras eram inválidas (L62).
 
@@ -4018,7 +4018,7 @@ aparecer (`nsub=1`, onde o explícito é grosseiramente impreciso):
 
 Esse teste agora está no `.ci/run.sh`. **Igualdade suspeita pede controle
 positivo, não comemoração.**
-# L64 — L61 confirmada pós-fix: a curva f_in(emit) é monotônica, com Spearman rho=+0,833 p=0,0102
+## L64.  L61 confirmada pós-fix: a curva f_in(emit) é monotônica, com Spearman rho=+0,833 p=0,0102
 
 Data: 2026-12-14. `probe_curva_estacionaria.py` re-rodado **depois** da correção do
 `_diffuse` (`670cbaf`). 8 intensidades × 6 seeds = 48 tarefas, 5715 s (119 s/tarefa),
@@ -4103,3 +4103,149 @@ e se ela sobrevive a:
 3. `decay` (0,45 vs 0,02) — muda `G_eq` e portanto a saturação.
 
 Nenhum desses foi rodado.
+## L65. 127× que não se generaliza: medir no regime do gargalo, nunca no conveniente
+
+Data: 2026-12-14.
+
+## O que aconteceu
+
+Construí `girth_cli.c` (BFS por camadas em C, CSR, OpenMP) para atacar o
+gargalo declarado pelo próprio autor do Leaps in Bounds:
+
+> `notes/cage.md`, "Untried": "Faster compiled checking would make the
+> remaining large generalized-polygon graphs certifiable."
+
+O ganho medido parecia excelente:
+
+```
+      n   k  oficial  t_ofic   cli  t_cli   speedup
+  20000   3        4    0.42     4   0.06      6.7x
+  50000   3        3    3.26     3   0.08     39.6x
+ 100000   3        4   19.24     4   0.15    127.7x
+```
+
+Documentei "127×", escrevi que "o ganho cresce com n" e **extrapolei** para
+"da ordem de minutos" no grafo do certificado (n = 2 072 062).
+
+Depois rodei no grafo de verdade. Não terminou em 2 h de parede (3158 min de
+CPU, ~18 núcleos). O cálculo do custo esperado deu **48,8 h-CPU** — pior que as
+13,6 h do checker oficial.
+
+## Por que o 127× era artefato
+
+O BFS poda quando `2d + 1 >= best`.
+
+- **Grafo aleatório, n = 100 000, k = 3–4:** girth 3–4. `best` cai para 3 no
+  primeiro nível e a poda corta tudo. Custo vira `O(n·k)`.
+- **Grafo do certificado, n = 2M, k = 16, girth 10:** `best = 11`, expansão até
+  `d = 5`. Num expander 16-regular, a bola de raio 5 tem ~7,6×10⁵ vértices
+  (> n). Cada raiz visita o grafo inteiro. Custo `O(n²·k) ≈ 6,9×10¹³`.
+
+A economia que eu tinha era **memória** (CSR `O(n+m)` em vez de tabela `d×n`),
+não operações. E o oficial, que gasta mais memória, processa **64 raízes por
+palavra de 64 bits** — 64× de vantagem que eu não tinha.
+
+## A regra que fica
+
+**O benchmark tem de usar o regime do gargalo, não o regime onde o código novo
+brilha.** Escolhi grafos aleatórios porque gerá-los era fácil (uma chamada de
+`kregular`); o grafo do certificado exigia rodar um gerador de 6 min que imprime
+60 MB. Essa diferença de conveniência produziu um número 3 ordens de grandeza
+otimista.
+
+Sintoma que devia ter me alertado: o girth medido nos grafos de benchmark era
+3–4, enquanto o problema-alvo tem girth 10 e 2M vértices. **O benchmark não se
+parecia com o alvo em nenhuma das duas dimensões que controlam o custo**
+(tamanho e girth). Se as duas variáveis que determinam a complexidade diferem
+entre benchmark e alvo, o benchmark não mede o alvo.
+
+## O que sobrevive
+
+- `girth_cli.c` é **correto**: 18/18 contra o checker oficial, em cages de girth
+  5–8. Pegou um bug real (contagem de ciclo de comprimento 2 por backtrack).
+- O `.s6` gerado tem SHA256 idêntico ao do certificado oficial — o grafo
+  testado era o real.
+- O caminho viável existe e está identificado: bit-paralelismo (64 raízes por
+  palavra) **combinado** com OpenMP. O oficial já é bit-paralelo e single-thread;
+  paralelizar seus blocos de 64 raízes é a mudança de menor risco. Estimativa
+  (não medida): até ~36× neste host, levando 13,6 h a ~25 min.
+
+## O que não sobrevive
+
+A afirmação de que o `girth_cli` acelera o caso do certificado. Ela está
+refutada pela execução. `docs/CAGE-CHECKER.md` foi reescrito com o veredito
+negativo no topo.
+
+## L66.  dois bugs em série, e a evidência que separa um do outro
+
+Data: 2026-12-14.
+
+## A sequência, com os dados na mão
+
+O experimento "espectral vs explícito" foi rodado três vezes. As duas primeiras
+deram resultados inválidos, e a comparação entre elas é o que permitiu
+distinguir os dois bugs.
+
+**Run 1 (`esp2.txt`) — assinatura corrigida, isolamento ainda quebrado:**
+
+```
+emit= 4.00: f_in exp=0.0045 esp=0.0045 delta=+0.0000 t=+0.00 p=1.000
+emit=16.00: f_in exp=0.0201 esp=0.0201 delta=+0.0000 t=+0.00 p=1.000
+```
+
+**Run 2 (`esp3.txt`) — assinatura corrigida E isolamento corrigido:**
+
+```
+emit= 4.00: f_in exp=0.0117 esp=0.0059 delta=-0.0058 t=+0.98 p=0.365
+emit=16.00: f_in exp=0.0203 esp=0.0388 delta=+0.0185 t=-1.27 p=0.253
+```
+
+A diferença entre os dois runs é **só** o `try/finally` que restaura
+`_diffuse` em volta de cada tarefa. O `esp2` já tinha a assinatura de 12
+parâmetros correta — e ainda assim dava `delta=0` exato em duas das quatro
+intensidades. Isso prova que a aridade era apenas o **primeiro** bug, e que o
+vazamento de estado global entre workers do pool era o **segundo**, independente.
+
+Sem `esp2` no histórico, eu teria atribuído tudo à aridade e o segundo bug
+sobreviveria — porque a correção do primeiro "consertou" dois dos quatro casos e
+o resultado voltaria a parecer limpo.
+
+## O padrão que aparece três vezes nesta sessão
+
+| # | Sintoma | Causa real | O que parecia |
+|---|---|---|---|
+| 1 | `delta=0,0000 p=1,000` em 3/4 | wrapper de 11 params vs 12 | "equivalência perfeita" |
+| 2 | `delta=0,0000 p=1,000` em 2/4 | estado global vazando no pool | "equivalência perfeita" |
+| 3 | 127× de speedup | regime de poda (girth 3–4) | "aceleração real" |
+
+Os três produziram números com aparência de descoberta. Os três eram artefato
+de configuração, não de física nem de algoritmo.
+
+## A regra operacional
+
+**Bug de fator constante e bug de estado compartilhado não se anunciam — eles
+produzem resultados que parecem bons.** Por isso:
+
+1. Igualdade suspeita exige controle positivo. Se dois métodos deveriam diferir
+   em algum regime, force esse regime e exija que a diferença apareça. O teste
+   `|espectral - explicito| = 1,365` com `nsub=1` é o que faltava; agora está no
+   `.ci/run.sh`.
+2. Benchmark exige o regime do alvo. Se o tempo depende de `n` e do girth,
+   medir num `n` pequeno com girth 3–4 e extrapolar para `n = 2M` com girth 10
+   não é extrapolação — é outra pergunta.
+3. Contar falhas descartadas. O probe original engolia exceções e reportava só
+   as tarefas que sobreviveram. Agora imprime `FALHAS: nenhuma` ou a lista, e
+   `esp3` mostra explicitamente que nenhuma tarefa foi perdida.
+
+## O saldo honesto da sessão
+
+- **Zero resultado matemático novo.** Nenhum recorde, nenhuma submissão.
+- Duas refutações limpas: a equivalência espectral (L62) e o acelerador de
+  girth (L65).
+- Uma confirmação válida: `f_in` cresce com `emit`, rho = +0,833, p = 0,0102,
+  medido pela primeira vez com a difusão correta (L64).
+- Três bugs encontrados **porque** havia controle, não porque alguém desconfiou.
+
+O gargalo do projeto não é gerar hipóteses — é que cada hipótese custa horas de
+CPU para ser refutada, e a sessão refutou três em ~10 h de máquina. Esse é o
+número que precisa crescer.
