@@ -2676,3 +2676,77 @@ primeira licao finalmente tem os tres ingredientes no mesmo motor:
 
 O teste do proximo passo e' o fatorial dos TRES, nao dos dois que falharam
 na L48 (que nao tinha adaptacao: quimiotaxia pura so' empilha no centro).
+
+---
+
+## L50. REFUTADO: os tres juntos nao cercam o sinal (e por que)
+
+Fecha a linha aberta na L48 ("proximo teste: os tres"). Nao funcionou, e o
+motivo aponta um erro conceitual meu, nao um parametro mal escolhido.
+
+### O fatorial 2x3
+
+Emissores sempre ligados (campo auto-gerado), `rbreak=0.20`, 1200 passos,
+3 seeds, grid 64.
+
+```
+               braco    sig0      R  Nint    f_in      classe
+ A kb=0    chi=0        0.0069 10.593   3.3  0.0020      ABERTO
+ B kb=0    chi=2 puro   0.0036  5.135   1.7  0.0014      ABERTO
+ C kb=0    chi=2 adapt  0.0020  0.941   1.3  0.0005      ABERTO
+ D kb=.45  chi=0        0.0397  4.181  15.7  0.0135      ABERTO
+ E kb=.45  chi=2 puro   0.0509  3.031  14.3  0.0150      ABERTO
+ F kb=.45  chi=2 adapt  0.0466  6.069  10.7  0.0104      ABERTO
+
+ soma dos isolados (D + C)  +0.0100
+ efeito conjunto (F)        +0.0084
+ SINERGIA                   -0.0016
+```
+
+`sigma0` nunca passa de 0.051 -- a L43 media 0.89 na mesma metrica. `f_in`
+fica em 1% no melhor caso. **NAO CONFIRMADO.**
+
+### Erro 1: `rbreak=0.20` fragmenta a parede
+
+Com a ligacao quebrando nesse raio, as cadeias nao formam anel continuo --
+formam fragmentos. O espectro de dilatacao precisa de parede **conexa** para
+medir robustez; com fragmentos nao ha' o que medir e `sigma0 ~ 0.04`.
+
+Os `R` altos (3-10) aqui sao a assinatura **CRESCENTE** da L48 (fragmento que
+so' fecha ao engrossar), nao robustez de membrana. O braco A -- **sem nada
+ligado** (`V=0`) -- dando `R=10.6` e' a prova de que esse R nao mede estrutura
+nenhuma.
+
+### Erro 2 (o conceitual): o anel da adaptacao e' de lipidio LIVRE
+
+A L49 mediu o anel com `V=0` (nada liga): o lipidio era livre para nadar ate'
+o raio onde `G = g_ref`. Aqui `V[1]=2` e o lipidio esta' **numa cadeia**: nao
+pode migrar para o anel porque esta' preso aos vizinhos.
+
+Eu assumi que "materia vai para o anel" e "materia forma cadeia" se compoem.
+**Nao se compoem -- disputam o mesmo corpo.** Ou o lipidio nada livre (e faz
+anel, mas nao membrana) ou esta' polimerizado (e faz membrana, mas nao vai ao
+anel). Sao requisitos fisicos incompativeis para o mesmo material.
+
+### Achado colateral que confirma o mecanismo
+
+Em C (`kb=0`, adapt) o `Nint` CAI de 3.3 para 1.3 e `R` desaba de 10.6 para
+0.94. A adaptacao **desfaz** a estrutura que a quimiotaxia pura criava.
+Consistente: quimiotaxia pura comprime materia num ponto (densidade alta,
+grandeza aparente); adaptacao espalha em anel (menos denso, mais uniforme).
+O "anel" da L49 e' de fato uma estrutura **dispersa**, nao concentrada.
+
+### A licao que importa
+
+Membrana em volta de uma fonte de sinal exige que o mesmo material seja
+fluido o bastante para migrar ao anel **e** rigido o bastante para fechar
+membrana. Isso e' impossivel para um material so'.
+
+Celula real resolve por **separacao de funcao**: lipidio faz a membrana
+(estatico), proteina/motor faz a migracao (dinamico). Populacoes diferentes.
+
+Predicao para o proximo passo: **duas populacoes**. Uma especie sente o
+gradiente e forma o anel (sem ligar). Outra liga e forma a parede SOBRE o
+anel que a primeira criou, por afinidade quimica ao sitio de acumulo -- nao
+por quimiotaxia propria. Isso e' arquitetura de duas populacoes, e e' o que
+qualquer celula faz.
