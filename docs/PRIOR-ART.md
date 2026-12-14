@@ -264,3 +264,68 @@ membrana robusta sem campo (t=+13.4)           nosso (L43), resultado solido
 
 O unico resultado deste bloco que sustentaria publicacao e' o **L43** -- e ele
 nao envolve campo nenhum. O resto e' ou conhecido, ou refutado, ou ferramenta.
+
+---
+
+## §8. O bug do clipping na difusao (L59/L60) -- e' conhecido, e tem nome
+
+O erro que a L59 cometeu e a L60 corrigiu nao e' original em nenhum sentido.
+E' um classico de metodos numericos, documentado desde os anos 1990.
+
+### O que era o bug
+
+`_diffuse` fazia `val if val > 0.0 else 0.0` na escrita. Perto de fontes
+pontuais o gradiente fica ingreme (`G_max=33.5` com `G_med=4.0`) e o
+Laplaciano negativo e' cortado em zero -- **descartando massa**. O campo
+entao nao tinha equilibrio previsivel: `G_total` chegava a 90x o valor
+teorico que eu mesmo havia calculado errado.
+
+### A literatura
+
+| achado | referencia | o que diz |
+|---|---|---|
+| **clipping destroi invariantes lineares** | Sandu, A. (2001), *Positive Numerical Integration Methods for Chemical Kinetic Systems*, J. Comput. Phys. 175:589 | "Clipping destroys the preservation of linear invariants. Moreover, all clipping errors act in the same direction, namely, increase mass (artificially); therefore they accumulate over time and may lead to significant global errors over longer simulation intervals." |
+| clipping nao e' correcao valida para sistemas difusivo-reativos | *A numerical framework for diffusion-controlled bimolecular-reactive systems to enforce maximum principles and the non-negative constraint*, arXiv:1210.5290 | "the clipping procedure (which is considered as a variational crime) is not a viable fix" |
+| limitadores de fluxo tambem clipam picos | *Algebraic Flux Correction I. Scalar Conservation Laws* (Kuzmin) | "existing peaks lose a little bit of amplitude during each time step" -- e com termos de fonte a definicao de maximo local muda |
+| perda de massa aparente muda expoentes de escala | *Scalar dissipation rates in non-conservative transport systems*, PMC4065795 | "mass loss appears to be the cause for scaling other than t^-3/2" |
+| conservacao exige forma de fluxo por face | qualquer texto de volumer finitos | o fluxo tem de ser calculado uma vez por face, com a mesma condutividade dos dois lados, e aplicado com sinais opostos |
+
+### O que a L60 fez (e nao e' novo)
+
+Trocou o Laplaciano com coeficiente do centro por **fluxo por face** com
+condutividade media das duas celulas, removeu o clipping, e tornou o `decay`
+implicito local (`G/(1+decay*dts)`), que nao interfere na conservacao do fluxo.
+
+Teste de aceitacao: campo uniforme, 200 passos.
+```
+  sem wall, sem decay        razao 1.00000000
+  sem wall, decay=0.02       razao 0.98019892  (= exp(-0.02*200*0.005), exato)
+  wall k_bar=1 (era o bug)   razao 1.00000000
+```
+
+Isso e' implementacao correta de algo padrao. **Nao reivindicamos nada.**
+
+### E o meu segundo erro, que nao e' da literatura
+
+Eu calculei o equilibrio como `fonte*DT/decay` quando a formula correta e'
+`fonte_por_passo/decay`. Errei por um fator de 1/DT = 200. Comparei o numero
+medido (29054) com o meu numero errado (324), vi "90x", e escrevi a L59
+inteira afirmando que o campo nao tinha equilibrio.
+
+O valor real era 64000, e o campo estava em 0.39 dele -- caminhando certo para
+a saturacao. Medido depois: 0.177 -> 0.391 -> 0.630 -> 0.864 -> 0.950.
+
+**A licao nao e' sobre difusao. E' sobre conferir a formula antes de chamar um
+sistema de instavel.**
+
+### Resumo
+
+```
+afirmacao                                    status
+-------------------------------------------  ----------------------------
+clipping descarta massa e acumula erro        CONHECIDO (Sandu 2001)
+forma de fluxo por face conserva massa        CONHECIDO (texto padrao)
+bug no nosso _diffuse                         instancia do classico
+formula de equilibrio errada (fator 200)      erro meu, nao de literatura
+solver corrigido                              implementacao correta
+```
