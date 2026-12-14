@@ -68,7 +68,7 @@ No grafo do certificado (n = 2 072 062, girth 10):
 | tentativa | CPU acumulada | veredito |
 |---|---|---|
 | `girth_cli.c` (CSR, OpenMP) | 3 158 min ≈ 53 h-CPU em 2 h de parede | abortado |
-| `girth_paralelo.py` (bit + 36 procs) | ~163 min × 30 núcleos ≈ **81 h-CPU** | abortado |
+| `girth_paralelo.py` (bit + 36 procs) | ~163 min de parede × ~30 núcleos efetivos ≈ **~80 h-CPU (ESTIMADO, não medido)** | abortado |
 | oficial (referência) | **13,6 h-CPU**, single-thread | aceito pelo repo |
 
 **Paralelizar piorou em CPU.** O motivo é medido, não suposto: a tabela de
