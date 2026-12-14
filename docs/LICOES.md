@@ -3109,3 +3109,122 @@ tentativas e' evento raro, nao orgão. E o teto extrapolado (`Nint=60` ->
 **O proximo teste nao e' varredura: e' perguntar o que determina `Nint`.** Se
 for numero de emissores, e' geometrico. Se for a topologia da membrana, e'
 mecanico -- e ai' e' manipulavel por fisica.
+
+---
+
+## L55. Nint e' GEOMETRICO -- e isso mata a L53/L54 como mecanismo
+
+A L54 mediu `f_in = -0.004 + 0.00237*Nint` e chamou de "lei de escala". A L54
+terminou perguntando o que determina `Nint`, porque se fosse geometrico a lei
+seria contagem e nao mecanismo.
+
+Resposta: **e' geometrico. A lei era contagem.**
+
+### Fatorial 3x3 (n_emit {0,50,300} x g_ref {1.0,1.5,2.2})
+
+6 seeds, 3000 passos, W=96, paralelizado em 12 processos (54 tarefas em
+196s = 24.5x mais rapido que sequencial):
+
+```
+ n_emit  g_ref   Nint    sd    sig0      R     f_in     classe
+      0    1.0    0.0   0.0  0.6008  0.778   0.0000    MEMBRANA
+      0    1.5    0.0   0.0  0.6008  0.778   0.0000    MEMBRANA
+      0    2.2    0.0   0.0  0.6008  0.778   0.0000    MEMBRANA
+     50    1.0    6.8   4.2  0.3603  1.449   0.0086   CRESCENTE
+     50    1.5    4.7   1.2  0.3496  1.910   0.0165   CRESCENTE
+     50    2.2    3.8   2.9  0.3836  2.158   0.0037    MEMBRANA
+    300    1.0    6.0   3.5  0.2698  1.345   0.0050   CRESCENTE
+    300    1.5    7.7   2.9  0.2574  1.152   0.0157   TRANSIÇÃO
+    300    2.2    6.3   3.0  0.3034  0.857   0.0072    MEMBRANA
+```
+
+amplitudes marginais:
+```
+  Nint por n_emit: 6.7      (0.0 -> 5.1 -> 6.7)
+  Nint por g_ref : 0.9      (4.3 -> 4.1 -> 3.4)
+```
+7.4x mais efeito vindo de `n_emit`. **GEOMETRICO.**
+
+### O efeito que invalida o instrumento (nao so' a lei)
+
+Enquanto `n_emit` sobe, `sigma0` CAI monotonicamente:
+```
+   n_emit 0   -> 0.6008
+   n_emit 50  -> 0.3496 a 0.3836
+   n_emit 300 -> 0.2574 a 0.3034
+```
+E `R` sobe acima de 1.15 (CRESCENTE) em 4 das 6 celulas nao-nulas.
+
+**`Nint` cresce enquanto `sigma0` despenca.** Os "interiores" que `Nint` conta
+nao sao cercados por membrana boa -- sao cercados pelo que sobrou dela.
+`Nint` conta qualquer regiao fechada, inclusive regiao fechada por detrito.
+
+Prova direta:
+```
+  n_emit=50 /g_ref=2.2 : Nint 3.8  sigma0 0.3836  MEMBRANA
+  n_emit=300/g_ref=1.0 : Nint 6.0  sigma0 0.2698  CRESCENTE
+```
+Mais interiores com pior parede. **`Nint` e' medida de PARTICIONAMENTO, nao de
+compartimentalizacao.** Sistema que se fragmenta em cacos ganha `Nint` alto;
+sistema que fecha uma vesicula ganha `Nint` 1.
+
+### Por que a L54 pareceu funcionar
+
+Na L54, `n_emit` era FIXO em 150. Numa condicao so', as seeds que por acaso
+formaram mais cacos tinham `Nint` alto, e caco fechado por acaso continha mais
+sinal do que caco ausente. A correlacao era real, mas media **quanto o sistema
+fragmentou**, nao quanto a membrana confinou.
+
+A lei nao extrapola entre condicoes:
+```
+   L54 (n_emit=150): Nint 8.2 -> observado 0.0250, lei preveria 0.0154
+   L55 (n_emit=300): Nint 7.7 -> observado 0.0157, lei preveria 0.0142
+```
+Mesmo `Nint`, `f_in` 1.6x diferente. A "lei" nao e' funcao de `Nint` -- e'
+funcao de `n_emit` com `Nint` como proxy ruidoso.
+
+### Veredito
+
+A linha L53->L54->L55 fecha como **NEGATIVA**, e fecha limpa:
+```
+  L53: existe compartimento com sinal dentro?  SIM em D (f_in=0.0325, 50%)
+  L54: o que controla a magnitude?             Nint (r=+0.78), mas 50% bimodal
+  L55: o que controla Nint?                    n_emit (7.4x mais que g_ref)
+```
+Logo `f_in` e' controlado pelo numero de emissores que EU COLOQUEI no mundo,
+atraves de fragmentacao, nao por fisica de membrana. **Nao ha' mecanismo.**
+
+Os quatro mecanismos testados nesta sessao, todos refutados:
+```
+  L48  curvatura + quimiotaxia pura       sinergia -0.006
+  L50  curvatura + quimiotaxia + adapt    sinergia -0.0016
+  L52  catalise por campo (k_aff)         sinergia -0.0023
+  L55  adaptacao com Nint como mediador   GEOMETRICO (n_emit)
+```
+
+### O que sobrevive, honestamente
+
+Nao e' "compartimento com interior ativo". Sao tres coisas menores e verdadeiras:
+
+1. **Espectro de dilatacao**: instrumento valido, 5/5 no checklist, invariante
+   de grid (L42/L44). E' ferramenta, nao descoberta.
+2. **Adaptacao de receptor poe lipidio em ANEL** (L49, `r_peak` 0.013->0.163,
+   sd 0.000 em 4 seeds, `c/pico` 0.000). Fenomeno real, mas e' o "volcano
+   effect" (Egbert et al. 2012) e os "Adler rings".
+3. **Membrana robusta existe sem campo** (L43, `sigma0` 0.894, t=+13.4). E' o
+   resultado mais solido do projeto e nao precisa de campo nenhum.
+
+E uma ferramenta de engenharia: paralelizacao em 12 processos, 3.6s/tarefa,
+24.5x. O projeto rodava tudo em 1 nucleo de 36.
+
+### A licao de metodo
+
+Eu passei quatro licoes procurando sinergia entre campo e estrutura, e em
+todas as quatro o "sinal" era artefato de eu ter mudado a quimica. A L52
+achou isso e corrigiu. A L53 parecia o teste limpo. A L55 mostra que a L53
+estava certa sobre o **fenomeno** e errada sobre a **causa**: o `f_in` subiu
+porque coloquei 150 emissores, nao porque a membrana aprendeu a cercar.
+
+**Antes de qualquer metrica nova: testar a dependencia dela no numero de
+particulas que eu mesmo coloco. Se a metrica cresce com o que eu injeto, ela
+mede a injecao.**

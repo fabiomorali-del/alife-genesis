@@ -54,7 +54,7 @@ def interior_frac(u, c, wm):
 
 
 def run(seed, n_emit=0, chi=0.0, adapt=False, n_lip=100, steps=3000, W=96,
-        kb=0.58, emit=2.5):
+        kb=0.58, emit=2.5, g_ref=1.5):
     N = 1500
     cfg = G.CosmologyConfig(seed=seed, form_prob=0.95, W=W, H=W)
     # L43: N=1500 = solvente + lipidio. Com emissores, tiramos do solvente
@@ -83,7 +83,7 @@ def run(seed, n_emit=0, chi=0.0, adapt=False, n_lip=100, steps=3000, W=96,
         cfg.decay = 0.02
     cfg.chi = chi
     cfg.chi_adapt = 1.0 if adapt else 0.0
-    cfg.g_ref = 1.5
+    cfg.g_ref = g_ref
     cfg.adapt_beta = 6.0
     cfg.chi_species = np.array([False, True, False, False, False, False])
     u = G.Universe(cfg)
