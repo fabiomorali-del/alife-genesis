@@ -1,0 +1,32 @@
+{
+  "gas": {
+    "ica": 0.0,
+    "bonds": 0,
+    "largest": 0,
+    "diag": "CAOTICO (gas termico)"
+  },
+  "cristal": {
+    "ica": 0.0,
+    "bonds": 0,
+    "largest": 0,
+    "diag": "CAOTICO (gas termico)"
+  },
+  "intermediario": {
+    "ica": -0.0008254463462023798,
+    "bonds": 476,
+    "largest": 42,
+    "diag": "QUIMICA DIFUSA (polimeros sem compartimento)"
+  },
+  "quimica_forte": {
+    "ica": 0.0023566455569477545,
+    "bonds": 559,
+    "largest": 47,
+    "diag": "QUIMICA DIFUSA (polimeros sem compartimento)"
+  },
+  "membrana": {
+    "ica": 0.001567126640044483,
+    "bonds": 595,
+    "largest": 115,
+    "diag": "QUIMICA DIFUSA (polimeros sem compartimento)"
+  }
+}

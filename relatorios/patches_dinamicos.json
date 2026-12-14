@@ -1,0 +1,57 @@
+{
+  "grid": [
+    {
+      "k_act": 6.0,
+      "lambda_decay": 1.2,
+      "amp": 0.9,
+      "a_base": -0.1,
+      "rings": 2,
+      "ring_len": 4,
+      "closed_area": 0.00152,
+      "bonds": 398,
+      "largest": 45,
+      "cv": 1.098,
+      "act_frac": 1.0
+    },
+    {
+      "k_act": 6.0,
+      "lambda_decay": 0.4,
+      "amp": 0.9,
+      "a_base": -0.1,
+      "rings": 1,
+      "ring_len": 20,
+      "closed_area": 0.00087,
+      "bonds": 369,
+      "largest": 20,
+      "cv": 1.2486,
+      "act_frac": 1.0
+    },
+    {
+      "k_act": 3.0,
+      "lambda_decay": 2.0,
+      "amp": 0.6,
+      "a_base": 0.0,
+      "rings": 0,
+      "ring_len": 0,
+      "closed_area": 0.00043,
+      "bonds": 375,
+      "largest": 36,
+      "cv": 1.5258,
+      "act_frac": 1.0
+    },
+    {
+      "k_act": 12.0,
+      "lambda_decay": 0.4,
+      "amp": 1.4,
+      "a_base": -0.2,
+      "rings": 1,
+      "ring_len": 5,
+      "closed_area": 0.00011,
+      "bonds": 352,
+      "largest": 37,
+      "cv": 1.2084,
+      "act_frac": 1.0
+    }
+  ],
+  "verdict": "FALHOU: patches sem cooperatividade nao fecham membrana"
+}

@@ -1,8 +1,11 @@
+# NAO ignorar relatorios/*.json: docs/LICOES.md cita esses arquivos por nome
+# (topologia, malha, anel, direcional_v3, fechamento, ica_stability,
+# compartimento). Se ficam fora do repo, a doc aponta para evidencia inexistente.
+# Volume medido: 204K no total -- irrelevante para o tamanho do repo.
+# Saida efemera de teste continua fora.
 .venv/
 __pycache__/
 *.pyc
 out_teste/
-relatorios/*.json
-!relatorios/calibracao_referencia.json
 *.mp4
 genomas/*.json

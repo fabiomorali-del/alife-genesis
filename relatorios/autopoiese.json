@@ -1,0 +1,1805 @@
+{
+  "gas": {
+    "rows": [
+      {
+        "IAT": 0.0,
+        "P": 0.0,
+        "R": 0.0,
+        "PM": 0.0,
+        "note": "sem ligacoes",
+        "step": 50,
+        "n_bonds": 0,
+        "big_size": 0
+      },
+      {
+        "IAT": 0.0,
+        "P": 0.0,
+        "R": 0.0,
+        "PM": 0.0,
+        "note": "sem ligacoes",
+        "step": 100,
+        "n_bonds": 0,
+        "big_size": 0
+      },
+      {
+        "IAT": 0.0,
+        "P": 0.0,
+        "R": 0.0,
+        "PM": 0.0,
+        "note": "sem ligacoes",
+        "step": 150,
+        "n_bonds": 0,
+        "big_size": 0
+      },
+      {
+        "IAT": 0.0,
+        "P": 0.0,
+        "R": 0.0,
+        "PM": 0.0,
+        "note": "sem ligacoes",
+        "step": 200,
+        "n_bonds": 0,
+        "big_size": 0
+      },
+      {
+        "IAT": 0.0,
+        "P": 0.0,
+        "R": 0.0,
+        "PM": 0.0,
+        "note": "sem ligacoes",
+        "step": 250,
+        "n_bonds": 0,
+        "big_size": 0
+      },
+      {
+        "IAT": 0.0,
+        "P": 0.0,
+        "R": 0.0,
+        "PM": 0.0,
+        "note": "sem ligacoes",
+        "step": 300,
+        "n_bonds": 0,
+        "big_size": 0
+      },
+      {
+        "IAT": 0.0,
+        "P": 0.0,
+        "R": 0.0,
+        "PM": 0.0,
+        "note": "sem ligacoes",
+        "step": 350,
+        "n_bonds": 0,
+        "big_size": 0
+      },
+      {
+        "IAT": 0.0,
+        "P": 0.0,
+        "R": 0.0,
+        "PM": 0.0,
+        "note": "sem ligacoes",
+        "step": 400,
+        "n_bonds": 0,
+        "big_size": 0
+      },
+      {
+        "IAT": 0.0,
+        "P": 0.0,
+        "R": 0.0,
+        "PM": 0.0,
+        "note": "sem ligacoes",
+        "step": 450,
+        "n_bonds": 0,
+        "big_size": 0
+      },
+      {
+        "IAT": 0.0,
+        "P": 0.0,
+        "R": 0.0,
+        "PM": 0.0,
+        "note": "sem ligacoes",
+        "step": 500,
+        "n_bonds": 0,
+        "big_size": 0
+      },
+      {
+        "IAT": 0.0,
+        "P": 0.0,
+        "R": 0.0,
+        "PM": 0.0,
+        "note": "sem ligacoes",
+        "step": 550,
+        "n_bonds": 0,
+        "big_size": 0
+      },
+      {
+        "IAT": 0.0,
+        "P": 0.0,
+        "R": 0.0,
+        "PM": 0.0,
+        "note": "sem ligacoes",
+        "step": 600,
+        "n_bonds": 0,
+        "big_size": 0
+      },
+      {
+        "IAT": 0.0,
+        "P": 0.0,
+        "R": 0.0,
+        "PM": 0.0,
+        "note": "sem ligacoes",
+        "step": 650,
+        "n_bonds": 0,
+        "big_size": 0
+      },
+      {
+        "IAT": 0.0,
+        "P": 0.0,
+        "R": 0.0,
+        "PM": 0.0,
+        "note": "sem ligacoes",
+        "step": 700,
+        "n_bonds": 0,
+        "big_size": 0
+      },
+      {
+        "IAT": 0.0,
+        "P": 0.0,
+        "R": 0.0,
+        "PM": 0.0,
+        "note": "sem ligacoes",
+        "step": 750,
+        "n_bonds": 0,
+        "big_size": 0
+      },
+      {
+        "IAT": 0.0,
+        "P": 0.0,
+        "R": 0.0,
+        "PM": 0.0,
+        "note": "sem ligacoes",
+        "step": 800,
+        "n_bonds": 0,
+        "big_size": 0
+      },
+      {
+        "IAT": 0.0,
+        "P": 0.0,
+        "R": 0.0,
+        "PM": 0.0,
+        "note": "sem ligacoes",
+        "step": 850,
+        "n_bonds": 0,
+        "big_size": 0
+      },
+      {
+        "IAT": 0.0,
+        "P": 0.0,
+        "R": 0.0,
+        "PM": 0.0,
+        "note": "sem ligacoes",
+        "step": 900,
+        "n_bonds": 0,
+        "big_size": 0
+      },
+      {
+        "IAT": 0.0,
+        "P": 0.0,
+        "R": 0.0,
+        "PM": 0.0,
+        "note": "sem ligacoes",
+        "step": 950,
+        "n_bonds": 0,
+        "big_size": 0
+      },
+      {
+        "IAT": 0.0,
+        "P": 0.0,
+        "R": 0.0,
+        "PM": 0.0,
+        "note": "sem ligacoes",
+        "step": 1000,
+        "n_bonds": 0,
+        "big_size": 0
+      },
+      {
+        "IAT": 0.0,
+        "P": 0.0,
+        "R": 0.0,
+        "PM": 0.0,
+        "note": "sem ligacoes",
+        "step": 1050,
+        "n_bonds": 0,
+        "big_size": 0
+      },
+      {
+        "IAT": 0.0,
+        "P": 0.0,
+        "R": 0.0,
+        "PM": 0.0,
+        "note": "sem ligacoes",
+        "step": 1100,
+        "n_bonds": 0,
+        "big_size": 0
+      },
+      {
+        "IAT": 0.0,
+        "P": 0.0,
+        "R": 0.0,
+        "PM": 0.0,
+        "note": "sem ligacoes",
+        "step": 1150,
+        "n_bonds": 0,
+        "big_size": 0
+      },
+      {
+        "IAT": 0.0,
+        "P": 0.0,
+        "R": 0.0,
+        "PM": 0.0,
+        "note": "sem ligacoes",
+        "step": 1200,
+        "n_bonds": 0,
+        "big_size": 0
+      },
+      {
+        "IAT": 0.0,
+        "P": 0.0,
+        "R": 0.0,
+        "PM": 0.0,
+        "note": "sem ligacoes",
+        "step": 1250,
+        "n_bonds": 0,
+        "big_size": 0
+      },
+      {
+        "IAT": 0.0,
+        "P": 0.0,
+        "R": 0.0,
+        "PM": 0.0,
+        "note": "sem ligacoes",
+        "step": 1300,
+        "n_bonds": 0,
+        "big_size": 0
+      },
+      {
+        "IAT": 0.0,
+        "P": 0.0,
+        "R": 0.0,
+        "PM": 0.0,
+        "note": "sem ligacoes",
+        "step": 1350,
+        "n_bonds": 0,
+        "big_size": 0
+      },
+      {
+        "IAT": 0.0,
+        "P": 0.0,
+        "R": 0.0,
+        "PM": 0.0,
+        "note": "sem ligacoes",
+        "step": 1400,
+        "n_bonds": 0,
+        "big_size": 0
+      },
+      {
+        "IAT": 0.0,
+        "P": 0.0,
+        "R": 0.0,
+        "PM": 0.0,
+        "note": "sem ligacoes",
+        "step": 1450,
+        "n_bonds": 0,
+        "big_size": 0
+      },
+      {
+        "IAT": 0.0,
+        "P": 0.0,
+        "R": 0.0,
+        "PM": 0.0,
+        "note": "sem ligacoes",
+        "step": 1500,
+        "n_bonds": 0,
+        "big_size": 0
+      },
+      {
+        "IAT": 0.0,
+        "P": 0.0,
+        "R": 0.0,
+        "PM": 0.0,
+        "note": "sem ligacoes",
+        "step": 1550,
+        "n_bonds": 0,
+        "big_size": 0
+      },
+      {
+        "IAT": 0.0,
+        "P": 0.0,
+        "R": 0.0,
+        "PM": 0.0,
+        "note": "sem ligacoes",
+        "step": 1600,
+        "n_bonds": 0,
+        "big_size": 0
+      },
+      {
+        "IAT": 0.0,
+        "P": 0.0,
+        "R": 0.0,
+        "PM": 0.0,
+        "note": "sem ligacoes",
+        "step": 1650,
+        "n_bonds": 0,
+        "big_size": 0
+      },
+      {
+        "IAT": 0.0,
+        "P": 0.0,
+        "R": 0.0,
+        "PM": 0.0,
+        "note": "sem ligacoes",
+        "step": 1700,
+        "n_bonds": 0,
+        "big_size": 0
+      },
+      {
+        "IAT": 0.0,
+        "P": 0.0,
+        "R": 0.0,
+        "PM": 0.0,
+        "note": "sem ligacoes",
+        "step": 1750,
+        "n_bonds": 0,
+        "big_size": 0
+      },
+      {
+        "IAT": 0.0,
+        "P": 0.0,
+        "R": 0.0,
+        "PM": 0.0,
+        "note": "sem ligacoes",
+        "step": 1800,
+        "n_bonds": 0,
+        "big_size": 0
+      },
+      {
+        "IAT": 0.0,
+        "P": 0.0,
+        "R": 0.0,
+        "PM": 0.0,
+        "note": "sem ligacoes",
+        "step": 1850,
+        "n_bonds": 0,
+        "big_size": 0
+      },
+      {
+        "IAT": 0.0,
+        "P": 0.0,
+        "R": 0.0,
+        "PM": 0.0,
+        "note": "sem ligacoes",
+        "step": 1900,
+        "n_bonds": 0,
+        "big_size": 0
+      },
+      {
+        "IAT": 0.0,
+        "P": 0.0,
+        "R": 0.0,
+        "PM": 0.0,
+        "note": "sem ligacoes",
+        "step": 1950,
+        "n_bonds": 0,
+        "big_size": 0
+      },
+      {
+        "IAT": 0.0,
+        "P": 0.0,
+        "R": 0.0,
+        "PM": 0.0,
+        "note": "sem ligacoes",
+        "step": 2000,
+        "n_bonds": 0,
+        "big_size": 0
+      },
+      {
+        "IAT": 0.0,
+        "P": 0.0,
+        "R": 0.0,
+        "PM": 0.0,
+        "note": "sem ligacoes",
+        "step": 2050,
+        "n_bonds": 0,
+        "big_size": 0
+      },
+      {
+        "IAT": 0.0,
+        "P": 0.0,
+        "R": 0.0,
+        "PM": 0.0,
+        "note": "sem ligacoes",
+        "step": 2100,
+        "n_bonds": 0,
+        "big_size": 0
+      },
+      {
+        "IAT": 0.0,
+        "P": 0.0,
+        "R": 0.0,
+        "PM": 0.0,
+        "note": "sem ligacoes",
+        "step": 2150,
+        "n_bonds": 0,
+        "big_size": 0
+      },
+      {
+        "IAT": 0.0,
+        "P": 0.0,
+        "R": 0.0,
+        "PM": 0.0,
+        "note": "sem ligacoes",
+        "step": 2200,
+        "n_bonds": 0,
+        "big_size": 0
+      },
+      {
+        "IAT": 0.0,
+        "P": 0.0,
+        "R": 0.0,
+        "PM": 0.0,
+        "note": "sem ligacoes",
+        "step": 2250,
+        "n_bonds": 0,
+        "big_size": 0
+      },
+      {
+        "IAT": 0.0,
+        "P": 0.0,
+        "R": 0.0,
+        "PM": 0.0,
+        "note": "sem ligacoes",
+        "step": 2300,
+        "n_bonds": 0,
+        "big_size": 0
+      },
+      {
+        "IAT": 0.0,
+        "P": 0.0,
+        "R": 0.0,
+        "PM": 0.0,
+        "note": "sem ligacoes",
+        "step": 2350,
+        "n_bonds": 0,
+        "big_size": 0
+      },
+      {
+        "IAT": 0.0,
+        "P": 0.0,
+        "R": 0.0,
+        "PM": 0.0,
+        "note": "sem ligacoes",
+        "step": 2400,
+        "n_bonds": 0,
+        "big_size": 0
+      },
+      {
+        "IAT": 0.0,
+        "P": 0.0,
+        "R": 0.0,
+        "PM": 0.0,
+        "note": "sem ligacoes",
+        "step": 2450,
+        "n_bonds": 0,
+        "big_size": 0
+      },
+      {
+        "IAT": 0.0,
+        "P": 0.0,
+        "R": 0.0,
+        "PM": 0.0,
+        "note": "sem ligacoes",
+        "step": 2500,
+        "n_bonds": 0,
+        "big_size": 0
+      },
+      {
+        "IAT": 0.0,
+        "P": 0.0,
+        "R": 0.0,
+        "PM": 0.0,
+        "note": "sem ligacoes",
+        "step": 2550,
+        "n_bonds": 0,
+        "big_size": 0
+      },
+      {
+        "IAT": 0.0,
+        "P": 0.0,
+        "R": 0.0,
+        "PM": 0.0,
+        "note": "sem ligacoes",
+        "step": 2600,
+        "n_bonds": 0,
+        "big_size": 0
+      },
+      {
+        "IAT": 0.0,
+        "P": 0.0,
+        "R": 0.0,
+        "PM": 0.0,
+        "note": "sem ligacoes",
+        "step": 2650,
+        "n_bonds": 0,
+        "big_size": 0
+      },
+      {
+        "IAT": 0.0,
+        "P": 0.0,
+        "R": 0.0,
+        "PM": 0.0,
+        "note": "sem ligacoes",
+        "step": 2700,
+        "n_bonds": 0,
+        "big_size": 0
+      },
+      {
+        "IAT": 0.0,
+        "P": 0.0,
+        "R": 0.0,
+        "PM": 0.0,
+        "note": "sem ligacoes",
+        "step": 2750,
+        "n_bonds": 0,
+        "big_size": 0
+      },
+      {
+        "IAT": 0.0,
+        "P": 0.0,
+        "R": 0.0,
+        "PM": 0.0,
+        "note": "sem ligacoes",
+        "step": 2800,
+        "n_bonds": 0,
+        "big_size": 0
+      },
+      {
+        "IAT": 0.0,
+        "P": 0.0,
+        "R": 0.0,
+        "PM": 0.0,
+        "note": "sem ligacoes",
+        "step": 2850,
+        "n_bonds": 0,
+        "big_size": 0
+      },
+      {
+        "IAT": 0.0,
+        "P": 0.0,
+        "R": 0.0,
+        "PM": 0.0,
+        "note": "sem ligacoes",
+        "step": 2900,
+        "n_bonds": 0,
+        "big_size": 0
+      },
+      {
+        "IAT": 0.0,
+        "P": 0.0,
+        "R": 0.0,
+        "PM": 0.0,
+        "note": "sem ligacoes",
+        "step": 2950,
+        "n_bonds": 0,
+        "big_size": 0
+      }
+    ],
+    "stats": {
+      "mean": 0.0,
+      "max": 0.0,
+      "bonds": 0.0,
+      "mean_R": 0.0,
+      "note": "sem ligacoes"
+    }
+  },
+  "gel": {
+    "rows": [
+      {
+        "IAT": 0.0199,
+        "P": 0.9357,
+        "R": 0.0643,
+        "ident": 1.0,
+        "PM": 0.9157,
+        "step": 50,
+        "n_bonds": 591,
+        "big_size": 498
+      },
+      {
+        "IAT": 0.0129,
+        "P": 0.9336,
+        "R": 0.0664,
+        "ident": 1.0,
+        "PM": 0.9486,
+        "step": 100,
+        "n_bonds": 633,
+        "big_size": 525
+      },
+      {
+        "IAT": 0.0,
+        "P": 0.986,
+        "R": 0.014,
+        "ident": 1.0,
+        "PM": 1.0,
+        "step": 150,
+        "n_bonds": 642,
+        "big_size": 525
+      },
+      {
+        "IAT": 0.0004,
+        "P": 0.9907,
+        "R": 0.0093,
+        "ident": 0.9984,
+        "PM": 0.9887,
+        "step": 200,
+        "n_bonds": 647,
+        "big_size": 531
+      },
+      {
+        "IAT": 0.0005,
+        "P": 0.9862,
+        "R": 0.0138,
+        "ident": 0.9954,
+        "PM": 0.9907,
+        "step": 250,
+        "n_bonds": 653,
+        "big_size": 536
+      },
+      {
+        "IAT": 0.0,
+        "P": 0.9985,
+        "R": 0.0015,
+        "ident": 0.9985,
+        "PM": 1.0,
+        "step": 300,
+        "n_bonds": 653,
+        "big_size": 536
+      },
+      {
+        "IAT": 0.0,
+        "P": 0.9985,
+        "R": 0.0015,
+        "ident": 1.0,
+        "PM": 1.0,
+        "step": 350,
+        "n_bonds": 654,
+        "big_size": 536
+      },
+      {
+        "IAT": 0.0,
+        "P": 1.0,
+        "R": 0.0,
+        "ident": 0.9985,
+        "PM": 1.0,
+        "step": 400,
+        "n_bonds": 653,
+        "big_size": 536
+      },
+      {
+        "IAT": 0.0,
+        "P": 1.0,
+        "R": 0.0,
+        "ident": 1.0,
+        "PM": 1.0,
+        "step": 450,
+        "n_bonds": 653,
+        "big_size": 536
+      },
+      {
+        "IAT": 0.0002,
+        "P": 0.9924,
+        "R": 0.0076,
+        "ident": 0.9954,
+        "PM": 0.9926,
+        "step": 500,
+        "n_bonds": 655,
+        "big_size": 540
+      },
+      {
+        "IAT": 0.0,
+        "P": 0.997,
+        "R": 0.003,
+        "ident": 1.0,
+        "PM": 1.0,
+        "step": 550,
+        "n_bonds": 657,
+        "big_size": 540
+      },
+      {
+        "IAT": 0.0,
+        "P": 1.0,
+        "R": 0.0,
+        "ident": 1.0,
+        "PM": 1.0,
+        "step": 600,
+        "n_bonds": 657,
+        "big_size": 540
+      },
+      {
+        "IAT": 0.0,
+        "P": 1.0,
+        "R": 0.0,
+        "ident": 1.0,
+        "PM": 1.0,
+        "step": 650,
+        "n_bonds": 657,
+        "big_size": 540
+      },
+      {
+        "IAT": 0.0,
+        "P": 1.0,
+        "R": 0.0,
+        "ident": 1.0,
+        "PM": 1.0,
+        "step": 700,
+        "n_bonds": 657,
+        "big_size": 540
+      },
+      {
+        "IAT": 0.0,
+        "P": 1.0,
+        "R": 0.0,
+        "ident": 1.0,
+        "PM": 1.0,
+        "step": 750,
+        "n_bonds": 657,
+        "big_size": 540
+      },
+      {
+        "IAT": 0.0,
+        "P": 1.0,
+        "R": 0.0,
+        "ident": 1.0,
+        "PM": 1.0,
+        "step": 800,
+        "n_bonds": 657,
+        "big_size": 540
+      },
+      {
+        "IAT": 0.0,
+        "P": 0.9985,
+        "R": 0.0015,
+        "ident": 1.0,
+        "PM": 1.0,
+        "step": 850,
+        "n_bonds": 658,
+        "big_size": 540
+      },
+      {
+        "IAT": 0.0,
+        "P": 1.0,
+        "R": 0.0,
+        "ident": 0.9985,
+        "PM": 1.0,
+        "step": 900,
+        "n_bonds": 657,
+        "big_size": 540
+      },
+      {
+        "IAT": 0.0,
+        "P": 1.0,
+        "R": 0.0,
+        "ident": 1.0,
+        "PM": 1.0,
+        "step": 950,
+        "n_bonds": 657,
+        "big_size": 540
+      },
+      {
+        "IAT": 0.0,
+        "P": 1.0,
+        "R": 0.0,
+        "ident": 1.0,
+        "PM": 1.0,
+        "step": 1000,
+        "n_bonds": 657,
+        "big_size": 540
+      },
+      {
+        "IAT": 0.0,
+        "P": 1.0,
+        "R": 0.0,
+        "ident": 1.0,
+        "PM": 1.0,
+        "step": 1050,
+        "n_bonds": 657,
+        "big_size": 540
+      },
+      {
+        "IAT": 0.0,
+        "P": 1.0,
+        "R": 0.0,
+        "ident": 1.0,
+        "PM": 1.0,
+        "step": 1100,
+        "n_bonds": 657,
+        "big_size": 540
+      },
+      {
+        "IAT": 0.0,
+        "P": 1.0,
+        "R": 0.0,
+        "ident": 1.0,
+        "PM": 1.0,
+        "step": 1150,
+        "n_bonds": 657,
+        "big_size": 540
+      },
+      {
+        "IAT": 0.0,
+        "P": 1.0,
+        "R": 0.0,
+        "ident": 1.0,
+        "PM": 1.0,
+        "step": 1200,
+        "n_bonds": 657,
+        "big_size": 540
+      },
+      {
+        "IAT": 0.0,
+        "P": 1.0,
+        "R": 0.0,
+        "ident": 1.0,
+        "PM": 1.0,
+        "step": 1250,
+        "n_bonds": 657,
+        "big_size": 540
+      },
+      {
+        "IAT": 0.0,
+        "P": 1.0,
+        "R": 0.0,
+        "ident": 1.0,
+        "PM": 1.0,
+        "step": 1300,
+        "n_bonds": 657,
+        "big_size": 540
+      },
+      {
+        "IAT": 0.0,
+        "P": 1.0,
+        "R": 0.0,
+        "ident": 1.0,
+        "PM": 1.0,
+        "step": 1350,
+        "n_bonds": 657,
+        "big_size": 540
+      },
+      {
+        "IAT": 0.0,
+        "P": 1.0,
+        "R": 0.0,
+        "ident": 1.0,
+        "PM": 1.0,
+        "step": 1400,
+        "n_bonds": 657,
+        "big_size": 540
+      },
+      {
+        "IAT": 0.0,
+        "P": 1.0,
+        "R": 0.0,
+        "ident": 1.0,
+        "PM": 1.0,
+        "step": 1450,
+        "n_bonds": 657,
+        "big_size": 540
+      },
+      {
+        "IAT": 0.0,
+        "P": 1.0,
+        "R": 0.0,
+        "ident": 1.0,
+        "PM": 1.0,
+        "step": 1500,
+        "n_bonds": 657,
+        "big_size": 540
+      },
+      {
+        "IAT": 0.0,
+        "P": 1.0,
+        "R": 0.0,
+        "ident": 1.0,
+        "PM": 1.0,
+        "step": 1550,
+        "n_bonds": 657,
+        "big_size": 540
+      },
+      {
+        "IAT": 0.0,
+        "P": 1.0,
+        "R": 0.0,
+        "ident": 1.0,
+        "PM": 1.0,
+        "step": 1600,
+        "n_bonds": 657,
+        "big_size": 540
+      },
+      {
+        "IAT": 0.0,
+        "P": 1.0,
+        "R": 0.0,
+        "ident": 1.0,
+        "PM": 1.0,
+        "step": 1650,
+        "n_bonds": 657,
+        "big_size": 540
+      },
+      {
+        "IAT": 0.0,
+        "P": 1.0,
+        "R": 0.0,
+        "ident": 1.0,
+        "PM": 1.0,
+        "step": 1700,
+        "n_bonds": 657,
+        "big_size": 540
+      },
+      {
+        "IAT": 0.0,
+        "P": 1.0,
+        "R": 0.0,
+        "ident": 1.0,
+        "PM": 1.0,
+        "step": 1750,
+        "n_bonds": 657,
+        "big_size": 540
+      },
+      {
+        "IAT": 0.0,
+        "P": 1.0,
+        "R": 0.0,
+        "ident": 1.0,
+        "PM": 1.0,
+        "step": 1800,
+        "n_bonds": 657,
+        "big_size": 540
+      },
+      {
+        "IAT": 0.0,
+        "P": 1.0,
+        "R": 0.0,
+        "ident": 1.0,
+        "PM": 1.0,
+        "step": 1850,
+        "n_bonds": 657,
+        "big_size": 540
+      },
+      {
+        "IAT": 0.0,
+        "P": 0.9985,
+        "R": 0.0015,
+        "ident": 1.0,
+        "PM": 1.0,
+        "step": 1900,
+        "n_bonds": 658,
+        "big_size": 540
+      },
+      {
+        "IAT": 0.0,
+        "P": 1.0,
+        "R": 0.0,
+        "ident": 1.0,
+        "PM": 1.0,
+        "step": 1950,
+        "n_bonds": 658,
+        "big_size": 540
+      },
+      {
+        "IAT": 0.0,
+        "P": 1.0,
+        "R": 0.0,
+        "ident": 1.0,
+        "PM": 1.0,
+        "step": 2000,
+        "n_bonds": 658,
+        "big_size": 540
+      },
+      {
+        "IAT": 0.0,
+        "P": 1.0,
+        "R": 0.0,
+        "ident": 1.0,
+        "PM": 1.0,
+        "step": 2050,
+        "n_bonds": 658,
+        "big_size": 540
+      },
+      {
+        "IAT": 0.0,
+        "P": 1.0,
+        "R": 0.0,
+        "ident": 1.0,
+        "PM": 1.0,
+        "step": 2100,
+        "n_bonds": 658,
+        "big_size": 540
+      },
+      {
+        "IAT": 0.0,
+        "P": 1.0,
+        "R": 0.0,
+        "ident": 1.0,
+        "PM": 1.0,
+        "step": 2150,
+        "n_bonds": 658,
+        "big_size": 540
+      },
+      {
+        "IAT": 0.0,
+        "P": 1.0,
+        "R": 0.0,
+        "ident": 1.0,
+        "PM": 1.0,
+        "step": 2200,
+        "n_bonds": 658,
+        "big_size": 540
+      },
+      {
+        "IAT": 0.0,
+        "P": 1.0,
+        "R": 0.0,
+        "ident": 1.0,
+        "PM": 1.0,
+        "step": 2250,
+        "n_bonds": 658,
+        "big_size": 540
+      },
+      {
+        "IAT": 0.0,
+        "P": 1.0,
+        "R": 0.0,
+        "ident": 1.0,
+        "PM": 1.0,
+        "step": 2300,
+        "n_bonds": 658,
+        "big_size": 540
+      },
+      {
+        "IAT": 0.0,
+        "P": 1.0,
+        "R": 0.0,
+        "ident": 1.0,
+        "PM": 1.0,
+        "step": 2350,
+        "n_bonds": 658,
+        "big_size": 540
+      },
+      {
+        "IAT": 0.0,
+        "P": 1.0,
+        "R": 0.0,
+        "ident": 1.0,
+        "PM": 1.0,
+        "step": 2400,
+        "n_bonds": 658,
+        "big_size": 540
+      },
+      {
+        "IAT": 0.0,
+        "P": 1.0,
+        "R": 0.0,
+        "ident": 1.0,
+        "PM": 1.0,
+        "step": 2450,
+        "n_bonds": 658,
+        "big_size": 540
+      },
+      {
+        "IAT": 0.0,
+        "P": 1.0,
+        "R": 0.0,
+        "ident": 1.0,
+        "PM": 1.0,
+        "step": 2500,
+        "n_bonds": 658,
+        "big_size": 540
+      },
+      {
+        "IAT": 0.0,
+        "P": 1.0,
+        "R": 0.0,
+        "ident": 1.0,
+        "PM": 1.0,
+        "step": 2550,
+        "n_bonds": 658,
+        "big_size": 540
+      },
+      {
+        "IAT": 0.0,
+        "P": 1.0,
+        "R": 0.0,
+        "ident": 1.0,
+        "PM": 1.0,
+        "step": 2600,
+        "n_bonds": 658,
+        "big_size": 540
+      },
+      {
+        "IAT": 0.0,
+        "P": 1.0,
+        "R": 0.0,
+        "ident": 1.0,
+        "PM": 1.0,
+        "step": 2650,
+        "n_bonds": 658,
+        "big_size": 540
+      },
+      {
+        "IAT": 0.0,
+        "P": 1.0,
+        "R": 0.0,
+        "ident": 1.0,
+        "PM": 1.0,
+        "step": 2700,
+        "n_bonds": 658,
+        "big_size": 540
+      },
+      {
+        "IAT": 0.0,
+        "P": 1.0,
+        "R": 0.0,
+        "ident": 1.0,
+        "PM": 1.0,
+        "step": 2750,
+        "n_bonds": 658,
+        "big_size": 540
+      },
+      {
+        "IAT": 0.0,
+        "P": 1.0,
+        "R": 0.0,
+        "ident": 1.0,
+        "PM": 1.0,
+        "step": 2800,
+        "n_bonds": 658,
+        "big_size": 540
+      },
+      {
+        "IAT": 0.0,
+        "P": 1.0,
+        "R": 0.0,
+        "ident": 1.0,
+        "PM": 1.0,
+        "step": 2850,
+        "n_bonds": 658,
+        "big_size": 540
+      },
+      {
+        "IAT": 0.0,
+        "P": 1.0,
+        "R": 0.0,
+        "ident": 1.0,
+        "PM": 1.0,
+        "step": 2900,
+        "n_bonds": 658,
+        "big_size": 540
+      },
+      {
+        "IAT": 0.0,
+        "P": 1.0,
+        "R": 0.0,
+        "ident": 1.0,
+        "PM": 1.0,
+        "step": 2950,
+        "n_bonds": 658,
+        "big_size": 540
+      }
+    ],
+    "stats": {
+      "mean": 0.0006,
+      "max": 0.0199,
+      "bonds": 655.1,
+      "mean_R": 0.0031,
+      "note": "?"
+    }
+  },
+  "quimica": {
+    "rows": [
+      {
+        "IAT": 0.7799,
+        "P": 0.2168,
+        "R": 0.7832,
+        "ident": 0.2524,
+        "PM": 0.5327,
+        "step": 50,
+        "n_bonds": 489,
+        "big_size": 443
+      },
+      {
+        "IAT": 0.4306,
+        "P": 0.3405,
+        "R": 0.6595,
+        "ident": 0.3252,
+        "PM": 0.7946,
+        "step": 100,
+        "n_bonds": 467,
+        "big_size": 404
+      },
+      {
+        "IAT": 0.483,
+        "P": 0.3732,
+        "R": 0.6268,
+        "ident": 0.3876,
+        "PM": 0.7395,
+        "step": 150,
+        "n_bonds": 485,
+        "big_size": 453
+      },
+      {
+        "IAT": 0.4175,
+        "P": 0.3684,
+        "R": 0.6316,
+        "ident": 0.3753,
+        "PM": 0.7911,
+        "step": 200,
+        "n_bonds": 494,
+        "big_size": 426
+      },
+      {
+        "IAT": 0.4391,
+        "P": 0.3816,
+        "R": 0.6184,
+        "ident": 0.3684,
+        "PM": 0.7692,
+        "step": 250,
+        "n_bonds": 477,
+        "big_size": 455
+      },
+      {
+        "IAT": 0.3899,
+        "P": 0.3714,
+        "R": 0.6286,
+        "ident": 0.3753,
+        "PM": 0.8081,
+        "step": 300,
+        "n_bonds": 482,
+        "big_size": 443
+      },
+      {
+        "IAT": 0.4474,
+        "P": 0.3717,
+        "R": 0.6283,
+        "ident": 0.3817,
+        "PM": 0.7683,
+        "step": 350,
+        "n_bonds": 495,
+        "big_size": 479
+      },
+      {
+        "IAT": 0.379,
+        "P": 0.358,
+        "R": 0.642,
+        "ident": 0.3717,
+        "PM": 0.82,
+        "step": 400,
+        "n_bonds": 514,
+        "big_size": 489
+      },
+      {
+        "IAT": 0.3252,
+        "P": 0.4004,
+        "R": 0.5996,
+        "ident": 0.3872,
+        "PM": 0.8382,
+        "step": 450,
+        "n_bonds": 497,
+        "big_size": 476
+      },
+      {
+        "IAT": 0.3487,
+        "P": 0.3872,
+        "R": 0.6128,
+        "ident": 0.3903,
+        "PM": 0.8282,
+        "step": 500,
+        "n_bonds": 501,
+        "big_size": 489
+      },
+      {
+        "IAT": 0.2628,
+        "P": 0.38,
+        "R": 0.62,
+        "ident": 0.3792,
+        "PM": 0.8795,
+        "step": 550,
+        "n_bonds": 500,
+        "big_size": 473
+      },
+      {
+        "IAT": 0.4098,
+        "P": 0.3826,
+        "R": 0.6174,
+        "ident": 0.378,
+        "PM": 0.7899,
+        "step": 600,
+        "n_bonds": 494,
+        "big_size": 457
+      },
+      {
+        "IAT": 0.3664,
+        "P": 0.3742,
+        "R": 0.6258,
+        "ident": 0.3765,
+        "PM": 0.8219,
+        "step": 650,
+        "n_bonds": 497,
+        "big_size": 466
+      },
+      {
+        "IAT": 0.3908,
+        "P": 0.381,
+        "R": 0.619,
+        "ident": 0.3803,
+        "PM": 0.8036,
+        "step": 700,
+        "n_bonds": 496,
+        "big_size": 448
+      },
+      {
+        "IAT": 0.4953,
+        "P": 0.368,
+        "R": 0.632,
+        "ident": 0.371,
+        "PM": 0.7325,
+        "step": 750,
+        "n_bonds": 500,
+        "big_size": 486
+      },
+      {
+        "IAT": 0.3759,
+        "P": 0.3858,
+        "R": 0.6142,
+        "ident": 0.392,
+        "PM": 0.8114,
+        "step": 800,
+        "n_bonds": 508,
+        "big_size": 472
+      },
+      {
+        "IAT": 0.3912,
+        "P": 0.3662,
+        "R": 0.6338,
+        "ident": 0.3583,
+        "PM": 0.8093,
+        "step": 850,
+        "n_bonds": 497,
+        "big_size": 472
+      },
+      {
+        "IAT": 0.3984,
+        "P": 0.3406,
+        "R": 0.6594,
+        "ident": 0.3481,
+        "PM": 0.8146,
+        "step": 900,
+        "n_bonds": 508,
+        "big_size": 480
+      },
+      {
+        "IAT": 0.3753,
+        "P": 0.3984,
+        "R": 0.6016,
+        "ident": 0.3898,
+        "PM": 0.8067,
+        "step": 950,
+        "n_bonds": 497,
+        "big_size": 481
+      },
+      {
+        "IAT": 0.3736,
+        "P": 0.3869,
+        "R": 0.6131,
+        "ident": 0.3924,
+        "PM": 0.8125,
+        "step": 1000,
+        "n_bonds": 504,
+        "big_size": 448
+      },
+      {
+        "IAT": 0.4563,
+        "P": 0.3697,
+        "R": 0.6303,
+        "ident": 0.3631,
+        "PM": 0.7627,
+        "step": 1050,
+        "n_bonds": 495,
+        "big_size": 434
+      },
+      {
+        "IAT": 0.5043,
+        "P": 0.3479,
+        "R": 0.6521,
+        "ident": 0.3535,
+        "PM": 0.738,
+        "step": 1100,
+        "n_bonds": 503,
+        "big_size": 500
+      },
+      {
+        "IAT": 0.3116,
+        "P": 0.3723,
+        "R": 0.6277,
+        "ident": 0.3797,
+        "PM": 0.8548,
+        "step": 1150,
+        "n_bonds": 513,
+        "big_size": 489
+      },
+      {
+        "IAT": 0.3018,
+        "P": 0.3881,
+        "R": 0.6119,
+        "ident": 0.3821,
+        "PM": 0.8559,
+        "step": 1200,
+        "n_bonds": 505,
+        "big_size": 465
+      },
+      {
+        "IAT": 0.4095,
+        "P": 0.3777,
+        "R": 0.6223,
+        "ident": 0.3762,
+        "PM": 0.7924,
+        "step": 1250,
+        "n_bonds": 503,
+        "big_size": 472
+      },
+      {
+        "IAT": 0.3784,
+        "P": 0.4087,
+        "R": 0.5913,
+        "ident": 0.4095,
+        "PM": 0.8,
+        "step": 1300,
+        "n_bonds": 504,
+        "big_size": 480
+      },
+      {
+        "IAT": 0.36,
+        "P": 0.3969,
+        "R": 0.6031,
+        "ident": 0.4048,
+        "PM": 0.8174,
+        "step": 1350,
+        "n_bonds": 514,
+        "big_size": 493
+      },
+      {
+        "IAT": 0.3152,
+        "P": 0.4297,
+        "R": 0.5703,
+        "ident": 0.4222,
+        "PM": 0.8344,
+        "step": 1400,
+        "n_bonds": 505,
+        "big_size": 465
+      },
+      {
+        "IAT": 0.3835,
+        "P": 0.4277,
+        "R": 0.5723,
+        "ident": 0.4277,
+        "PM": 0.7871,
+        "step": 1450,
+        "n_bonds": 505,
+        "big_size": 498
+      },
+      {
+        "IAT": 0.2837,
+        "P": 0.4294,
+        "R": 0.5706,
+        "ident": 0.4337,
+        "PM": 0.8545,
+        "step": 1500,
+        "n_bonds": 510,
+        "big_size": 495
+      },
+      {
+        "IAT": 0.315,
+        "P": 0.4263,
+        "R": 0.5737,
+        "ident": 0.4255,
+        "PM": 0.8358,
+        "step": 1550,
+        "n_bonds": 509,
+        "big_size": 481
+      },
+      {
+        "IAT": 0.3565,
+        "P": 0.3969,
+        "R": 0.6031,
+        "ident": 0.3969,
+        "PM": 0.8197,
+        "step": 1600,
+        "n_bonds": 509,
+        "big_size": 477
+      },
+      {
+        "IAT": 0.4052,
+        "P": 0.3782,
+        "R": 0.6218,
+        "ident": 0.3811,
+        "PM": 0.7951,
+        "step": 1650,
+        "n_bonds": 513,
+        "big_size": 493
+      },
+      {
+        "IAT": 0.3561,
+        "P": 0.3929,
+        "R": 0.6071,
+        "ident": 0.386,
+        "PM": 0.8215,
+        "step": 1700,
+        "n_bonds": 504,
+        "big_size": 493
+      },
+      {
+        "IAT": 0.3255,
+        "P": 0.3851,
+        "R": 0.6149,
+        "ident": 0.379,
+        "PM": 0.843,
+        "step": 1750,
+        "n_bonds": 496,
+        "big_size": 446
+      },
+      {
+        "IAT": 0.4224,
+        "P": 0.3953,
+        "R": 0.6047,
+        "ident": 0.4032,
+        "PM": 0.7745,
+        "step": 1800,
+        "n_bonds": 506,
+        "big_size": 479
+      },
+      {
+        "IAT": 0.3464,
+        "P": 0.4,
+        "R": 0.6,
+        "ident": 0.3953,
+        "PM": 0.8251,
+        "step": 1850,
+        "n_bonds": 500,
+        "big_size": 463
+      },
+      {
+        "IAT": 0.3594,
+        "P": 0.3992,
+        "R": 0.6008,
+        "ident": 0.384,
+        "PM": 0.817,
+        "step": 1900,
+        "n_bonds": 481,
+        "big_size": 448
+      },
+      {
+        "IAT": 0.4187,
+        "P": 0.3944,
+        "R": 0.6056,
+        "ident": 0.4116,
+        "PM": 0.7778,
+        "step": 1950,
+        "n_bonds": 502,
+        "big_size": 486
+      },
+      {
+        "IAT": 0.3138,
+        "P": 0.4315,
+        "R": 0.5685,
+        "ident": 0.4263,
+        "PM": 0.8347,
+        "step": 2000,
+        "n_bonds": 496,
+        "big_size": 490
+      },
+      {
+        "IAT": 0.3046,
+        "P": 0.4215,
+        "R": 0.5785,
+        "ident": 0.4113,
+        "PM": 0.844,
+        "step": 2050,
+        "n_bonds": 484,
+        "big_size": 468
+      },
+      {
+        "IAT": 0.3464,
+        "P": 0.4037,
+        "R": 0.5963,
+        "ident": 0.407,
+        "PM": 0.8237,
+        "step": 2100,
+        "n_bonds": 488,
+        "big_size": 465
+      },
+      {
+        "IAT": 0.3211,
+        "P": 0.4322,
+        "R": 0.5678,
+        "ident": 0.4242,
+        "PM": 0.8296,
+        "step": 2150,
+        "n_bonds": 479,
+        "big_size": 446
+      },
+      {
+        "IAT": 0.3665,
+        "P": 0.3933,
+        "R": 0.6067,
+        "ident": 0.3925,
+        "PM": 0.8146,
+        "step": 2200,
+        "n_bonds": 478,
+        "big_size": 410
+      },
+      {
+        "IAT": 0.4955,
+        "P": 0.3727,
+        "R": 0.6273,
+        "ident": 0.3828,
+        "PM": 0.7292,
+        "step": 2250,
+        "n_bonds": 491,
+        "big_size": 469
+      },
+      {
+        "IAT": 0.3242,
+        "P": 0.3939,
+        "R": 0.6061,
+        "ident": 0.3931,
+        "PM": 0.841,
+        "step": 2300,
+        "n_bonds": 490,
+        "big_size": 434
+      },
+      {
+        "IAT": 0.4135,
+        "P": 0.4168,
+        "R": 0.5832,
+        "ident": 0.4143,
+        "PM": 0.7697,
+        "step": 2350,
+        "n_bonds": 487,
+        "big_size": 469
+      },
+      {
+        "IAT": 0.3345,
+        "P": 0.4325,
+        "R": 0.5675,
+        "ident": 0.4148,
+        "PM": 0.8203,
+        "step": 2400,
+        "n_bonds": 467,
+        "big_size": 423
+      },
+      {
+        "IAT": 0.4331,
+        "P": 0.3921,
+        "R": 0.6079,
+        "ident": 0.3812,
+        "PM": 0.7681,
+        "step": 2450,
+        "n_bonds": 454,
+        "big_size": 414
+      },
+      {
+        "IAT": 0.4209,
+        "P": 0.4018,
+        "R": 0.5982,
+        "ident": 0.3921,
+        "PM": 0.7722,
+        "step": 2500,
+        "n_bonds": 443,
+        "big_size": 417
+      },
+      {
+        "IAT": 0.4106,
+        "P": 0.4225,
+        "R": 0.5775,
+        "ident": 0.4244,
+        "PM": 0.7688,
+        "step": 2550,
+        "n_bonds": 445,
+        "big_size": 398
+      },
+      {
+        "IAT": 0.4554,
+        "P": 0.3846,
+        "R": 0.6154,
+        "ident": 0.382,
+        "PM": 0.755,
+        "step": 2600,
+        "n_bonds": 442,
+        "big_size": 404
+      },
+      {
+        "IAT": 0.3857,
+        "P": 0.4273,
+        "R": 0.5727,
+        "ident": 0.4389,
+        "PM": 0.7857,
+        "step": 2650,
+        "n_bonds": 454,
+        "big_size": 406
+      },
+      {
+        "IAT": 0.4458,
+        "P": 0.3739,
+        "R": 0.6261,
+        "ident": 0.3789,
+        "PM": 0.7683,
+        "step": 2700,
+        "n_bonds": 460,
+        "big_size": 423
+      },
+      {
+        "IAT": 0.3823,
+        "P": 0.4048,
+        "R": 0.5952,
+        "ident": 0.4022,
+        "PM": 0.7991,
+        "step": 2750,
+        "n_bonds": 457,
+        "big_size": 428
+      },
+      {
+        "IAT": 0.3533,
+        "P": 0.4095,
+        "R": 0.5905,
+        "ident": 0.3961,
+        "PM": 0.8169,
+        "step": 2800,
+        "n_bonds": 442,
+        "big_size": 426
+      },
+      {
+        "IAT": 0.3893,
+        "P": 0.3895,
+        "R": 0.6105,
+        "ident": 0.4027,
+        "PM": 0.801,
+        "step": 2850,
+        "n_bonds": 457,
+        "big_size": 412
+      },
+      {
+        "IAT": 0.4777,
+        "P": 0.3484,
+        "R": 0.6516,
+        "ident": 0.337,
+        "PM": 0.7583,
+        "step": 2900,
+        "n_bonds": 442,
+        "big_size": 393
+      },
+      {
+        "IAT": 0.4547,
+        "P": 0.3816,
+        "R": 0.6184,
+        "ident": 0.3756,
+        "PM": 0.7573,
+        "step": 2950,
+        "n_bonds": 435,
+        "big_size": 379
+      }
+    ],
+    "stats": {
+      "mean": 0.3918,
+      "max": 0.7799,
+      "bonds": 487.6,
+      "mean_R": 0.6121,
+      "note": "?"
+    }
+  }
+}
