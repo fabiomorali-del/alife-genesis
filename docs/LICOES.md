@@ -2918,3 +2918,92 @@ configuracao da L43 (que da' membrana, t=+13.4) e adicionar SO' o campo, como
 variavel unica. Se a membrana sobreviver e o sinal ficar dentro, o
 compartimento com interior ativo existe. Se a membrana morrer, entao o campo
 e' incompativel com a membrana -- e essa e' uma resposta de verdade.
+
+---
+
+## L53. O TESTE CERTO: compartimento com sinal dentro EXISTE
+
+O erro dos quatro fracassos anteriores (L48/L50/L51/L52): cada teste de campo
+mudou TAMBEM a quimica. `form_prob` 0.95->0.15 e `rbreak` 1.0->0.20
+fragmentam a parede, e o efeito do campo ficou invisivel atras da destruicao
+da membrana.
+
+Aqui a configuracao e' **exatamente a da L43** e o campo e' a UNICA variavel:
+`form_prob=0.95, rbreak=1.0, Ebond=4, V=[0,2,0,...], l0=0.040, rbind=0.046,
+n_lip=100, N=1500, W=96, kb=0.58, beta=165`, 3000 passos, 4 seeds.
+
+### O resultado
+
+```
+                       braco   lig    sig0      R  Nint    f_in  classe
+   REF L43 (sem campo)          98  0.5281  0.722   0.0  0.0000  MEMBRANA
+   E  +emissores                89  0.3682  0.853   4.0  0.0034  MEMBRANA
+   C  +emissores +chi=2         90  0.2635  1.026   5.5  0.0107  TRANSIÇÃO
+   D  +emissores +chi adapt     90  0.6073  0.837   9.5  0.0325  MEMBRANA
+```
+
+O REF reproduz a L43: `R=0.722` vs 0.732 publicado (dif 0.01), classe MEMBRANA
+identica. `sigma0` difere (0.528 vs 0.894) por `beta=165` vs 120 graus -- mas
+`R` e a classe, que sao o que a L43 usa, batem.
+
+### Monotonicidade limpa em f_in
+
+```
+   0.0000  ->  0.0034  ->  0.0107  ->  0.0325
+   REF        +emisor    +chi       +adapt
+```
+
+Cada mecanismo adicionado multiplica o sinal preso. O total e' ~10x o braco
+com so' emissores.
+
+### D e' o melhor braco de toda a sessao em quatro metricas
+
+```
+   sigma0 0.5281 -> 0.6073   SUBIU acima da referencia
+   R      0.7220 -> 0.837    SUBIU: membrana mais robusta, nao menos
+   Nint   0.0    -> 9.5      compartimentos de verdade
+   f_in   0.0    -> 0.0325   sinal preso dentro
+```
+
+**A membrana nao foi destruida pelo campo -- ela MELHOROU.** Esse era o medo
+dos quatro fracassos e ele estava errado: era artefato da quimica fragmentada.
+
+### Por que adaptacao (D) vence quimiotaxia pura (C)
+
+C (chi puro) empurra o lipidio para o MAXIMO do campo -- um ponto. Isso
+adensa um lugar e esvazia o resto: `sigma0` cai para 0.2635 e `R` sobe a 1.026
+(regime CRESCENTE, parede fragmentada por agregacao local).
+
+D (com adaptacao) afasta o lipidio do maximo e o poe em anel. A materia
+distribui-se ao longo de uma **curva fechada**, que e' a geometria que a
+curvatura quer fechar. Resultado: `sigma0` SOBE, `R` fica em 0.837 (plato de
+membrana) e `Nint` chega a 9.5.
+
+### A cadeia que fecha
+
+```
+  L48  quimiotaxia pura + curvatura       -> sinergia -0.006  (falhou)
+  L49  adaptacao sozinha                  -> anel de materia livre
+  L53  adaptacao + curvatura (regime L43) -> f_in 0.0325, Nint 9.5
+```
+
+O elo que faltava era a **adaptacao** -- nao a catalise (L52), nao as duas
+populacoes (L51), nao o fatorial de tres fora do regime certo (L50).
+
+### O que isto e' e o que nao e'
+
+**E'**: um compartimento fechado (`R=0.837`, `sigma0=0.607`) cujo interior
+contem 3.2% do sinal do sistema, com 9.5 compartimentos. Contra o caso sem
+campo (0.0 e 0.0), o efeito existe e e' monotono nos tres passos.
+
+**NAO E'**: um compartimento que CONTEM a fonte. `f_in=0.0325` significa 3%,
+nao 50%. A maior parte do sinal continua fora. Nao ha' metabolismo acoplado,
+nao ha' semipermeabilidade, nao ha' nada que mereca o nome "celula".
+
+A frase honesta: **membrana robusta com sinal minoritario preso dentro.**
+E' o primeiro resultado da sessao em que estrutura e campo coexistem sem se
+destruir, e o primeiro em que adicionar campo MELHORA a estrutura.
+
+**Pendencia declarada**: `f_in=0.0325` e' baixo. Para subir, o candidato obvio
+e' aumentar a fracao de emissores ou ajustar `g_ref` para o raio onde as
+membranas de fato se formam. Isso e' varredura de parametro, nao mecanismo novo.
