@@ -146,6 +146,16 @@ class CosmologyConfig:
         # regra de decisao. Ver docs/FASE2-DECISOES.md.
         self.chi = 0.0
         self.chi_species = np.array([False, True, False, False, False, True])
+        # ADAPTACAO DO RECEPTOR (desensitizacao). chi_adapt = 0 desliga.
+        # Com adaptacao ligada a forca troca de sinal onde o campo e' alto:
+        #   F = chi*grad * (2*w - 1),  w = 0.5*(1 - tanh(beta*(G - g_ref)))
+        # Em campo baixo (G << g_ref) w->1, sign->+1: sobe o gradiente.
+        # Em campo alto (G >> g_ref) w->0, sign->-1: desce o gradiente.
+        # E' a equacao de Keller-Segel com saturacao de receptor -- fisica,
+        # nao regra. Previsao (L48): acumulo em ANEL em vez de caroco.
+        self.chi_adapt = 0.0
+        self.g_ref = 1.5
+        self.adapt_beta = 6.0
         # janela do ICA (heuristica de causalidade ascendente, LICOES L17)
         self.ica_window = 64
         # RIGIDEZ DE CURVATURA (bending stiffness) -- energia de angulo triplo.
@@ -209,6 +219,7 @@ class CosmologyConfig:
                 "W", "H", "C", "D", "decay", "emit_rate", "phi_kappa",
                 "f_active", "chi", "ica_window", "k_bend", "bond_angle",
                 "bend_cap", "k_wall", "r_wall", "k_bar", "wall_probe",
+                "chi_adapt", "g_ref", "adapt_beta",
                 "k_pers", "l_pers", "seed")
 
     def to_dict(self) -> dict:
@@ -1051,6 +1062,48 @@ def _compact(bi, bj, act, ages, n_bonds, obi, obj, oact, oages):
 
 
 @njit(cache=True, fastmath=True)
+def _chemotaxis_adapt(x, sp, gx, gy, G, W, H, C, chi_species, chi, g_ref,
+                      beta, F):
+    """Quimiotaxia com ADAPTACAO/DESENSITIZACAO do receptor.
+
+    Forca proporcional ao gradiente, com o SINAL trocado onde o campo local
+    esta' acima de `g_ref`:
+
+        w    = 0.5 * (1 - tanh(beta * (G_local - g_ref)))     em (0,1)
+        sign = 2*w - 1                                        em (-1,+1)
+
+        F += chi * grad * sign
+
+    Em campo baixo o receptor esta' dessensibilizado (sign>0): a particula
+    sobe o gradiente, em direcao ao sinal. Em campo alto o receptor saturou
+    (sign<0): a particula desce o gradiente, afastando-se do maximo.
+
+    Isso e' Keller-Segel com saturacao de receptor. Nao ha' decisao: a forca
+    e' uma funcao continua da concentracao local. A consequencia (acumulo em
+    ANEL em vez de caroco no maximo) e' previsao falsificavel da L48.
+    """
+    if chi == 0.0:
+        return 0.0
+    dx = 1.0 / (W / 1.0)
+    dy = 1.0 / (H / 1.0)
+    acc = 0.0
+    for i in range(x.shape[0]):
+        if not chi_species[sp[i]]:
+            continue
+        # campo local no canal 0 (vizinho mais proximo, mesma convencao
+        # de _field_sources, que tambem le' o canal 0)
+        ix = int(x[i, 0] * W) % W
+        iy = int(x[i, 1] * H) % H
+        gloc = G[(iy * W + ix) * C]
+        w = 0.5 * (1.0 - math.tanh(beta * (gloc - g_ref)))
+        sign = 2.0 * w - 1.0
+        F[i, 0] += chi * gx[i] * sign
+        F[i, 1] += chi * gy[i] * sign
+        acc += chi * sign * (gx[i] * gx[i] + gy[i] * gy[i]) ** 0.5
+    return acc
+
+
+@njit(cache=True, fastmath=True)
 def _chemotaxis(x, sp, gx, gy, chi_species, chi, F):
     """Forca proporcional ao gradiente do sinal, so nas especies sensiveis.
 
@@ -1190,8 +1243,13 @@ class Universe:
         # quimiotaxia: precisa do gradiente ANTES de integrar
         if c.chi != 0.0:
             _field_gradient(self.G, c.W, c.H, c.C, self.x, c.L, self.gx, self.gy)
-            _chemotaxis(self.x, self.sp, self.gx, self.gy,
-                        c.chi_species, c.chi, self.F)
+            if c.chi_adapt != 0.0:
+                _chemotaxis_adapt(self.x, self.sp, self.gx, self.gy, self.G,
+                                  c.W, c.H, c.C, c.chi_species, c.chi,
+                                  c.g_ref, c.adapt_beta, self.F)
+            else:
+                _chemotaxis(self.x, self.sp, self.gx, self.gy,
+                            c.chi_species, c.chi, self.F)
         _integrate(self.x, self.v, self.F, self.e, self.sp, self.phi,
                    c.T_bath, c.gamma, DT, c.L, c.f_active, c.metab_rate,
                    SENSOR_SP, self.diss)

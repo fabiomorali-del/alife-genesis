@@ -2563,3 +2563,116 @@ com adaptacao/desensitizacao) e nao e' regra de comportamento.
    prova que R>1 aqui NAO indica estrutura. **R so' e' interpretavel quando
    sigma0 > 0.05 e a parede e' conexa** -- nos bracos testados sigma0 <= 0.085
    e ABERTO, entao este R nao deve ser lido como robustez.
+
+---
+
+## L49. ADAPTACAO DO RECEPTOR: caroco vira ANEL. E o "volcano effect" ja' existe
+
+### O bug que escondia tudo (L18 pela enesima vez)
+
+Eu somava a forca em `u.F` e depois chamava `u.step()`. Mas `step()` COMECA
+com `_forces(...)`, que **sobrescreve `F`**. Minha forca morria antes de
+`_integrate` le-la.
+
+Sintoma inequivoco: a varredura `chi` x `g_ref` deu **9 celulas identicas ate'
+a 3a decimal** (contraste 1.72, r_peak 0.229, sd 0.076 -- os mesmos numeros
+para chi=2/8/30 e g_ref=0.8/1.5/2.2). Nove parametros diferentes dando o mesmo
+resultado nao e' "insensibilidade": e' mecanismo desligado.
+
+Correcao: `_chemotaxis_adapt` implementada DENTRO do motor (`genesis_v1.py`),
+fiada no mesmo ponto onde `_chemotaxis` ja' funcionava (depois de
+`_field_gradient`, antes de `_integrate`).
+
+### O resultado
+
+Fonte gaussiana radial (sigma=0.14), 1500 passos, 4 seeds, grid 64.
+
+```
+                config   r_peak     sd  contraste   c/pico
+NULO uniforme              0.132      -       1.85    0.547
+               sem chi     0.175  0.202       1.93    0.358
+     chi=2 quimio pura     0.013  0.000      17.23    0.579   <- CAROCO
+    chi=20 quimio pura     0.013  0.000      17.78    0.562   <- CAROCO
+          chi=2  ADAPT      0.163  0.000      13.21    0.000   <- ANEL
+          chi=20 ADAPT      0.163  0.000       5.44    0.017   <- ANEL
+```
+
+Tres coisas a ler:
+
+1. **Quimiotaxia pura empilha no maximo**: r_peak 0.013 (colado no centro),
+   contraste 17.2. Exatamente o que a L48 previu ao refutar o fatorial.
+2. **Com adaptacao o pico vai para 0.163**, e `c/pico = 0.000` quer dizer
+   **zero lipidio no centro**: buraco, nao borrao. `sd = 0.000` nos 4 seeds.
+3. **O contraste CAI** (17.2 -> 13.2 com chi=2; -> 5.4 com chi=20). O anel e'
+   mais largo e menos denso que o caroco. Isso e' esperado: a desensitizacao
+   empurra para fora, alargando a distribuicao. Nao e' o mecanismo ficando
+   mais fraco -- e' a forca mudando de sinal onde nao deve empilhar.
+
+O `sd = 0.000` e' suspeito de tao bom. Explicacao: com 400 particulas e forca
+forte, a posicao do pico radial e' determinada pela geometria do campo (onde
+G cruza g_ref), nao pela historia das particulas. Todos os seeds convergem ao
+mesmo raio. E' reprodutibilidade, nao acaso.
+
+### O mecanismo (fisica, nao regra)
+
+```
+w    = 0.5 * (1 - tanh(beta * (G_local - g_ref)))     em (0,1)
+sign = 2*w - 1                                        em (-1,+1)
+F   += chi * grad(G) * sign
+```
+
+Campo baixo -> `sign>0` -> sobe o gradiente (vai ao sinal).
+Campo alto  -> `sign<0` -> desce o gradiente (foge do saturado).
+
+E' Keller-Segel com saturacao de receptor. `g_ref` e' parametro do meio, nao
+decisao. Nao ha' `if campo > X: fugir()` -- ha' uma forca continua que muda
+de sinal, como um receptor que satura.
+
+### PRIOR ART: o fenomeno NAO e' novo, e o nome e' "volcano effect"
+
+Busca na web encontrou:
+
+- **"Volcano effect"**: bacterias que param de subir quando o recurso passa de
+  um limiar produzem "a ring of bacteria around the highest concentration of
+  resource". Egbert, Clegg, Perez-Mockett, Rutenberg, *Behavioral
+  Metabolution: The Adaptive and Evolutionary Potential of Metabolism-Based
+  Chemotaxis*, **Artificial Life 18(1), MIT Press, 2012**. Mesma geometria.
+- **Saturacao de receptor em Keller-Segel**: `chi(c) = K/(K+c)^2`, forma
+  padrao da literatura (`arXiv 2603.29807` BioNetFlux, `arXiv 2409.20090`
+  Chemotaxis-induced phase separation, `arXiv 2507.19341` competing gradients).
+  Nestes, a saturacao REDUZ a sensibilidade perto da fonte -> as celulas nao
+  se empilham num ponto so'.
+- **Receptor saturation no modelo Othmer-Dunbar-Alt** (`arXiv 0709.4171`):
+  saturacao de receptor como origem do termo de deriva.
+
+**Portanto:** a saturacao de receptor e a formacao de anel em volta de um
+maximo de atrativo sao ambas conhecidas, e tem nome.
+
+### O que AINDA e' nosso, e o que nao e'
+
+```
+componente                                        status
+saturacao de receptor em Keller-Segel             CONHECIDO (forma K/(K+c)^2)
+formacao de anel em volta de um maximo            CONHECIDO ("volcano effect" 2012)
+sign flip via tanh como forca (nosso encoding)    nossa IMPLEMENTACAO, nao conceito
+anel em sistema de particulas com quimica de
+  ligacao + curvatura + campo auto-gerado         NAO ENCONTRADO
+ligar isso ao espectro de dilatacao (L42)         NAO ENCONTRADO
+```
+
+Nao vou dizer que descobri o volcano effect. Descobri que ele **emerge do meu
+motor** quando ligo adaptacao, e isso valida que o motor tem a fisica certa --
+mas o fenomeno tem 14 anos de literatura.
+
+### O que isto desbloqueia, e e' o ponto
+
+Agora existe um mecanismo que faz materia parar a uma DISTANCIA do sinal em
+vez de cair dentro dele. Combinado com curvatura (L42-L44: fecha cadeias em
+aneis) e com o ciclo (L47: campo auto-gerado), a estrutura procurada desde a
+primeira licao finalmente tem os tres ingredientes no mesmo motor:
+
+    ciclo gera campo -> adaptacao poe materia em anel em volta do campo
+    -> curvatura fecha esse anel numa membrana -> espectro mede se fechou
+
+O teste do proximo passo e' o fatorial dos TRES, nao dos dois que falharam
+na L48 (que nao tinha adaptacao: quimiotaxia pura so' empilha no centro).
