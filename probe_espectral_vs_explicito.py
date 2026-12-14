@@ -30,14 +30,14 @@ def instalar_espectral():
     original = G._diffuse
     cache = {}
 
-    def _diffuse_espectral(G_, Gn, W, H, C, D, decay, dt, nsub, wall, k_bar):
+    def _diffuse_espectral(G_, Gn, W, H, C, D, decay, dt, nsub, wall, k_bar, L):
         if k_bar > 0.0 or (wall is not None and wall.any() > 0.0):
             # parede ativa: condutividade varia no espaco, Fourier nao vale.
-            return original(G_, Gn, W, H, C, D, decay, dt, nsub, wall, k_bar)
-        key = (W, H, C, D, decay, dt)
+            return original(G_, Gn, W, H, C, D, decay, dt, nsub, wall, k_bar, L)
+        key = (W, H, C, D, decay, dt, L)
         op = cache.get(key)
         if op is None:
-            op = DifusaoEspectral(W, H, C, L=1.0, D=D, decay=decay, dt=dt)
+            op = DifusaoEspectral(W, H, C, L=L, D=D, decay=decay, dt=dt)
             cache[key] = op
         op.passo(G_)
 

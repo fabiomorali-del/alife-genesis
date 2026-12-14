@@ -3854,3 +3854,81 @@ difunde de verdade nao respeita parede sem `k_bar`.
 
 Ver `difusao_espectral.py` (operador exato, 26.4x mais rapido, usado como
 oraculo de teste) e `probe_espectral_vs_explicito.py`.
+# L62 — dois experimentos inválidos produzidos por "sucesso" silencioso
+
+Data: 2026-12-14. Contexto: três processos em background "completaram com exit 0"
+e entregaram resultados. Dois desses resultados eram inválidos. Nenhum dos dois
+avisou.
+
+## Bug A — o monkeypatch espectral nunca foi aplicado
+
+`probe_espectral_vs_explicito.py` substitui `genesis_v1._diffuse` por um wrapper
+espectral e compara os dois "solvers". O resultado entregue:
+
+```
+emit= 0.00: f_in exp=0.0000 esp=0.0000 delta=+0.0000 t=+nan  p=nan
+emit= 1.00: f_in exp=0.0315 esp=0.0209 delta=-0.0106 t=+0.86 p=0.479
+emit= 4.00: f_in exp=0.0045 esp=0.0045 delta=+0.0000 t=+0.00 p=1.000
+emit=16.00: f_in exp=0.0201 esp=0.0201 delta=+0.0000 t=+0.00 p=1.000
+```
+
+Três de quatro intensidades com diferença **exatamente zero** e `p=1.000`.
+Eu tinha escrito na conclusão da L61 que "o espectral e o explicito dao o mesmo
+resultado, entao a fisica e a mesma". Isso era falso.
+
+**Causa:** quando corrigi o bug de 9216x (commit `670cbaf`), `_diffuse` ganhou o
+parametro `L` (12 parametros). O wrapper espectral continuou com 11:
+
+```python
+def _diffuse_espectral(G_, Gn, W, H, C, D, decay, dt, nsub, wall, k_bar):
+```
+
+O monkeypatch atribui a funcao nova ao modulo sem checar aridade. A chamada do
+`step` passa 12 argumentos, o wrapper aceita 11 -> `TypeError` a cada passo...
+que o probe engole no `except Exception` do worker e registra como `None`. Os
+`n` da tabela (2 seeds) mostram que alguns passos rodaram; o resto caiu no
+caminho de falha silenciosa.
+
+**Fix:** assinatura com `L`, `L` propagado ao `DifusaoEspectral`, e `L` na chave
+de cache. Prova de que agora funciona (`teste_patch_espectral.py`):
+
+```
+|espectral - espectral|  (sanidade, deve ser 0): 0.000e+00
+|espectral - explicito|  (nsub=1, deve ser >0): 1.365e+00
+VEREDITO: PATCH FUNCIONA
+```
+
+## Bug B — resultado "novo" era o arquivo antigo
+
+`proc_14c5bd6ba305` reportou exit 0 para o L61 pos-fix. Mas
+`/home/fabio/.hermes/cache/scratch/estac.txt` tem mtime **23:57:47**, e o commit
+da L61 (`f7785a6`) e' de **00:01:21**. O arquivo e' anterior ao proprio fix.
+
+Os numeros que eu iria reler como "L61 confirmada" sao os numeros pre-fix:
+`rho=+0.762 p=0.0280`, amplitude 0.0992. O processo reportou sucesso sem
+escrever nada.
+
+## As duas licoes
+
+**1. "Resultado identico" entre dois metodos diferentes e' um alarme, nao uma
+confirmacao.** Se dois solvers deveriam diferir em algum regime (aqui, `nsub=1`
+faz o explicito ser grosseiramente impreciso) e nao diferem, a hipotese correta
+e' "o segundo metodo nunca rodou". Exigir uma diferenca conhecida — um controle
+positivo de que o patch *faz algo* — antes de aceitar igualdade como evidencia.
+
+**2. Exit 0 de processo em background nao prova que o artefato foi escrito.**
+Antes de ler um arquivo de resultado, comparar `mtime` com o commit que ele
+deveria refletir. Um arquivo mais velho que o fix e' resultado do codigo velho.
+
+Ambas sao instancias do mesmo erro da L59/L60 e da Camada 3c: **medir uma coisa
+e relatar outra**. O antidoto ja provou funcionar — um verificador que falha se
+a condicao testada nao for a condicao pretendida.
+
+## Verificacoes pendentes
+
+Re-execucao lancada:
+- `probe_espectral_vs_explicito.py` corrigido (`esp2.txt`)
+- `probe_curva_estacionaria.py` pos-fix (`estac_posfix.txt`)
+
+Nenhuma conclusao sobre L61 ou sobre equivalencia espectral-explicito vale ate
+esses dois arquivos serem lidos e comparados com os antigos.
